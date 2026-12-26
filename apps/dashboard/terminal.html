@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https://cdn.dexscreener.com; connect-src https://api.dexscreener.com https://api.geckoterminal.com; base-uri 'none'; form-action 'none'">
+<title>QuantForge · Solana terminal</title>
+<link rel="stylesheet" href="terminal.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" width="31" aria-hidden="true"><path fill="#52e3ca" d="M1 17 10 3h16l5 8-5 7-5-8h-7l-5 7 4 6h7l5 7H9Z"/><path fill="#ad9aff" d="M14 15h8l10 15h-8Z"/></svg>QuantForge</div>
+  <nav><button id="terminal" aria-current="page">Terminal</button><button id="scanner">Scanner</button><button id="favorites">Watchlist</button></nav>
+  <button id="find" aria-label="Search token or mint"><i data-icon="search"></i><span>Search token or mint</span><kbd>/</kbd></button>
+  <div class="network"><i class="sol"></i>Solana</div><strong class="mode">Read only</strong>
+</header>
+<section class="summary">
+  <div id="identity"></div><div id="metrics"></div>
+  <button id="refresh" title="Refresh all feeds" aria-label="Refresh all feeds"><i data-icon="refresh"></i></button>
+</section>
+<main>
+  <section class="plot">
+    <div class="tools">
+      <div id="intervals" class="tabs" aria-label="Candle interval">
+        <button>1m</button><button aria-pressed="true">5m</button><button>15m</button><button>1h</button><button>4h</button><button>1d</button>
+      </div>
+      <div class="tabs">
+        <button id="candles" aria-label="Candlesticks" aria-pressed="true"><i data-icon="candles"></i></button>
+        <button id="line" aria-label="Line chart" aria-pressed="false"><i data-icon="line"></i></button>
+      </div>
+      <button id="ema" aria-pressed="true">EMA 20</button>
+      <button id="volume" aria-pressed="true">Vol</button>
+      <div class="spacer"></div>
+      <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
+      <button id="reset" aria-label="Reset chart"><i data-icon="reset"></i></button>
+      <button id="expand" aria-label="Toggle full chart" aria-pressed="false"><i data-icon="expand"></i></button>
+    </div>
+    <div id="legend"></div>
+    <div class="canvasBox">
+      <canvas id="chart" aria-label="USD price chart. Drag to pan, scroll to zoom. Candle values are also in the table below."></canvas>
+      <div id="chartNote" role="status"></div>
+    </div>
+  </section>
+  <aside>
+    <section class="activity">
+      <div class="sectionHead"><h2>Pool activity</h2><span class="unit">24H</span></div>
+      <div id="flow"></div>
+    </section>
+    <section class="markets">
+      <div class="sectionHead"><h2>Solana pools</h2><button id="add" aria-label="Find more pools"><i data-icon="search"></i></button></div>
+      <div class="cols"><span>Pair</span><span>Price USD</span><span>24h</span></div>
+      <div id="pairs"></div>
+      <div id="marketNote" role="status"></div>
+    </section>
+    <div class="links" id="links"></div>
+  </aside>
+  <section class="tape">
+    <div class="sectionHead"><div id="switcher" class="tabs"><button aria-pressed="true">Trades</button><button>Candles</button></div>
+      <span class="unit" id="tableNote"></span>
+      <select aria-label="Filter trades" id="side"><option value="">All trades</option><option value="buy">Buys</option><option value="sell">Sells</option></select>
+    </div>
+    <div class="scroll"><table><thead id="thead"></thead><tbody id="rows"></tbody></table></div>
+  </section>
+</main>
+<footer>
+  <span id="status" role="status"></span>
+  <button id="auto" aria-pressed="true">Auto · 60s</button>
+  <span class="spacer"></span><a id="gecko" rel="noopener" target="_blank">GeckoTerminal ↗</a>
+  <a id="dex" rel="noopener" target="_blank">DEX Screener ↗</a>
+</footer>
+<dialog id="picker" aria-labelledby="modalTitle">
+  <div class="sectionHead"><h2 id="modalTitle">Search Solana</h2><button id="close" aria-label="Close">×</button></div>
+  <form id="lookup"><input id="query" type="search" aria-label="Token symbol, mint or pool" placeholder="Symbol, mint or pool address" maxlength="80" autocomplete="off"><button type="submit">Search</button></form>
+  <div id="feeds" class="tabs" hidden>
+    <button id="newPools">New pools</button><button id="trending">Trending</button>
+    <span class="spacer"></span><button id="prev" aria-label="Previous page">‹</button><span id="pageNo"></span><button id="next" aria-label="Next page">›</button>
+  </div>
+  <p id="feedback" role="status"></p><div id="results"></div>
+</dialog>
+<script src="chart.js"></script>
+<script src="terminal.js"></script>
+</body>
+</html>
