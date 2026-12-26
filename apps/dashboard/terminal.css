@@ -205,3 +205,17 @@ form button {background:var(--aqua);color:#082020;padding:11px 15px}
   td,th {padding:8px 7px}
 }
 #chartNote.cached:not(:empty) {top:8%;color:#ffc873;padding:5px 9px;font-size:11px}
+#quoteClock,#feedStatus,#cloudInfo {font-size:11px;color:var(--sub);padding:0 15px 11px}
+#feedStatus {padding-top:12px}
+#launchpad::before {content:"";display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:#697485}
+#launchpad.receiving::before {background:var(--up);box-shadow:0 0 7px #33d5a570}
+#launchRows button {display:flex;justify-content:space-between;width:100%;text-align:left;border-top:1px solid var(--edge);padding:12px;color:inherit}
+#launchRows small {font:11px var(--num);display:block;margin-top:3px}
+#launchRows button span:last-child {color:var(--aqua);text-align:right}
+#stream {height:min(78dvh,670px);padding:0}
+#stream .sectionHead {position:sticky;top:0;background:var(--card)}
+#hideStream {font-size:21px}
+@media(max-width:970px){.network{display:none}nav{gap:0}nav button{padding-inline:6px}}
+@media(max-width:710px){.mode{display:none}}
+@media(max-width:610px){#quoteClock{padding-top:4px}nav button{padding-inline:4px;font-size:11px}.brand svg{width:24px}}
+@media(max-width:370px){header .brand{display:none}}

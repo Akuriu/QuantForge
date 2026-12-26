@@ -79,7 +79,7 @@ const recent=[], blocked=new Map();
 async function request(url, signal) {
     const host=new URL(url).origin;
     if(Date.now()<(blocked.get(host)||0))throw Error('Rate limited · retry later');
-    if(url.startsWith(gecko)) {
+    if(host==='https://api.geckoterminal.com') {
         while(recent.length && Date.now()-recent[0]>=60000)recent.shift();
         if(recent.length>=9)throw Error('Request limit · retry in 1 min');
         recent.push(Date.now());
@@ -301,7 +301,7 @@ async function refresh(onlyBars=false, justScanned=false) {
     const id=++generation, pool=current, range=frame;
     const signal=(job=new AbortController()).signal;
     const [unit,aggregate,seconds]=ranges[range];
-    nextRead=Date.now()+60000;
+    nextRead=Date.now()+30000;
     status();
     const addressList=[...new Set([pool,...addresses,...saved])];
     const old=pools.get(pool);
@@ -330,6 +330,8 @@ async function refresh(onlyBars=false, justScanned=false) {
             if(old)pools.set(pool,old);
         }
         metadataError=notice;
+        if(!notice)lastQuote=Date.now();
+        quoteClock(lastQuote,notice?'Delayed':'');
         displayMarket();
         return pools.get(pool);
     }
@@ -368,9 +370,33 @@ async function refresh(onlyBars=false, justScanned=false) {
     }
     await Promise.all([pair,bars(),...(!onlyBars?[tape()]:[])]);
     if(id!==generation)return;
-    job=null;lastRead=Date.now();nextRead=lastRead+60000;
+    job=null;lastRead=Date.now();nextRead=lastRead+30000;
     displayTable();status();
 }
+let priceRefresh=false, lastQuote=0;
+function quoteClock(timestamp,message='') {
+    byId('quoteClock').textContent=(timestamp?'Quote fetched '+utc(timestamp)+' UTC · ':'')+
+        (message||'Price checks 5s · Bars 30s');
+}
+async function refreshPrice() {
+    if(job || priceRefresh || !auto || document.hidden)return;
+    const pool=current, id=generation;
+    priceRefresh=true;
+    try {
+        const ids=[...new Set([pool,...addresses,...saved])];
+        const data=await request(dex+'pairs/solana/'+ids.join(','),new AbortController().signal);
+        if(id!==generation || current!==pool || !auto)return;
+        const pairs=parsePairs(data).filter(p=>ids.includes(p.id));
+        for(const p of pairs)pools.set(p.id,p);
+        if(pairs.some(p=>p.id===pool)) {
+            lastQuote=Date.now();metadataError='';quoteClock(lastQuote);
+        } else quoteClock(lastQuote,'Waiting for DEX indexing');
+        displayMarket();
+    } catch (e) {
+        if(id===generation)quoteClock(lastQuote,'Price delay · '+e.message);
+    } finally {priceRefresh=false;}
+}
+setInterval(refreshPrice,5000);
 function clearBars() {
     fresh=true;candles=[];candleError='';lastRead=0;
     chart.update([],ranges[frame][2],true);
@@ -379,7 +405,7 @@ function clearBars() {
 function choose(p) {
     byId('picker').close();
     if(current===p.id && !metadataError)return;
-    current=p.id;pools.set(current,p);trades=[];tradeError=metadataError='';
+    current=p.id;lastQuote=0;quoteClock(0);pools.set(current,p);trades=[];tradeError=metadataError='';
     clearBars();displayMarket();displayTable();
     // Use the scanner quote immediately. A newly indexed pool may not
     // have reached the other provider, and chart reads take priority.
@@ -431,7 +457,7 @@ function results(items,mode) {
 async function openPicker(mode,query='',page=1,silent=false) {
     lookupJob?.abort();
     const signal=(lookupJob=new AbortController()).signal;
-    listing=mode;feedPage=page;nextScan=Date.now()+60000;
+    listing=mode;feedPage=page;nextScan=Date.now()+30000;
     byId('modalTitle').textContent=feeds[mode]?'Solana scanner':mode;
     byId('lookup').hidden=mode==='Watchlist';
     byId('feeds').hidden=!feeds[mode];
@@ -459,8 +485,10 @@ async function openPicker(mode,query='',page=1,silent=false) {
         if(query) {
             const q=encodeURIComponent(query);
             pairs=parsePairs(await request(dex+'search?q='+q,signal));
+            if(isAddress(query))pairs=pairs.filter(p=>p.mint===query || p.id===query);
             if(!pairs.length && !signal.aborted)
                 pairs=parseGecko(await request('https://api.geckoterminal.com/api/v2/search/pools?network=solana&query='+q+'&'+include,signal));
+            if(isAddress(query))pairs=pairs.filter(p=>p.mint===query || p.id===query);
             pairs.sort((a,b)=>(+b.vol||0)-(+a.vol||0));
         } else {
             const data=await request(gecko+feeds[mode]+'?'+include+'&page='+page,signal);
@@ -499,7 +527,7 @@ byId('scanner').onclick=()=>openPicker('New pools');
 byId('favorites').onclick=()=>openPicker('Watchlist');
 byId('find').onclick=byId('add').onclick=()=>openPicker('Search Solana');
 document.addEventListener('keydown',e=>{
-    if(picker.open)return;
+    if(picker.open || byId('stream').open)return;
     if(e.key==='/'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();openPicker('Search Solana');}
     if(e.key==='Escape'&&document.body.classList.contains('wide'))byId('expand').click();
 });
@@ -520,7 +548,7 @@ byId('side').onchange=displayTable;
 byId('refresh').onclick=()=>refresh();
 byId('auto').onclick=()=>{
     auto=!auto;byId('auto').setAttribute('aria-pressed',String(auto));
-    byId('auto').textContent=auto?'Auto · 60s':'Auto off';
+    byId('auto').textContent=auto?'Auto · 5s':'Auto off';
 };
 setInterval(()=>{
     if(document.hidden)return;

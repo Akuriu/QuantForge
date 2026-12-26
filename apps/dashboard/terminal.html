@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https://cdn.dexscreener.com; connect-src https://api.dexscreener.com https://api.geckoterminal.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https://cdn.dexscreener.com; connect-src 'self' wss://pumpportal.fun https://api.dexscreener.com https://api.geckoterminal.com; base-uri 'none'; form-action 'none'">
 <title>QuantForge · Solana terminal</title>
 <link rel="stylesheet" href="terminal.css">
 </head>
 <body>
 <header>
   <div class="brand"><svg viewBox="0 0 32 32" width="31" aria-hidden="true"><path fill="#52e3ca" d="M1 17 10 3h16l5 8-5 7-5-8h-7l-5 7 4 6h7l5 7H9Z"/><path fill="#ad9aff" d="M14 15h8l10 15h-8Z"/></svg>QuantForge</div>
-  <nav><button id="terminal" aria-current="page">Terminal</button><button id="scanner">Scanner</button><button id="favorites">Watchlist</button></nav>
+  <nav><button id="terminal" aria-current="page">Terminal</button><button id="scanner">Scanner</button><button id="launchpad">Launches</button><button id="favorites">Watchlist</button></nav>
   <button id="find" aria-label="Search token or mint"><i data-icon="search"></i><span>Search token or mint</span><kbd>/</kbd></button>
   <div class="network"><i class="sol"></i>Solana</div><strong class="mode">Read only</strong>
 </header>
@@ -45,7 +45,7 @@
   <aside>
     <section class="activity">
       <div class="sectionHead"><h2>Pool activity</h2><span class="unit">24H</span></div>
-      <div id="flow"></div>
+      <div id="flow"></div><div id="quoteClock"></div>
     </section>
     <section class="markets">
       <div class="sectionHead"><h2>Solana pools</h2><button id="add" aria-label="Find more pools"><i data-icon="search"></i></button></div>
@@ -65,7 +65,7 @@
 </main>
 <footer>
   <span id="status" role="status"></span>
-  <button id="auto" aria-pressed="true">Auto · 60s</button>
+  <button id="auto" aria-pressed="true">Auto · 5s</button>
   <span class="spacer"></span><a id="gecko" rel="noopener" target="_blank">GeckoTerminal ↗</a>
   <a id="dex" rel="noopener" target="_blank">DEX Screener ↗</a>
 </footer>
@@ -79,6 +79,14 @@
   <p id="feedback" role="status"></p><div id="results"></div>
 </dialog>
 <script src="chart.js"></script>
+<dialog id="stream" aria-labelledby="launchTitle">
+  <div class="sectionHead"><h2 id="launchTitle">Pump.fun · Launches</h2><button id="hideStream" aria-label="Close">×</button></div>
+  <div id="feedStatus" role="status"></div>
+  <div id="cloudInfo" hidden><a href="/health" target="_blank" rel="noopener">Collector status ↗</a> · <a href="/archive">Oldest 60 batches ↓</a></div>
+  <div id="launchRows"></div>
+</dialog>
+<script src="launches.js"></script>
 <script src="terminal.js"></script>
+<script src="live.js"></script>
 </body>
 </html>

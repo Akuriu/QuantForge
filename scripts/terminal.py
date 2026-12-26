@@ -12,7 +12,7 @@ def bundle():
     css = (ROOT / "terminal.css").read_text(encoding="utf-8")
     html = html.replace('<link rel="stylesheet" href="terminal.css">', f"<style>{css}</style>")
     hashes = []
-    for name in ("chart.js", "terminal.js"):
+    for name in ("chart.js", "launches.js", "terminal.js", "live.js"):
         js = (ROOT / name).read_text(encoding="utf-8")
         if "</script" in js.lower():
             raise ValueError(f"{name} cannot be safely embedded")

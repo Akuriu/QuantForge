@@ -40,6 +40,15 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda error: errors.append(error))
     page.route(re.compile('^https://'), intercept)
+    page.add_init_script('''window.WebSocket = class {
+      constructor() {setTimeout(()=>this.onopen(),0)}
+      send(raw) {
+        if (JSON.parse(raw).method==='subscribeNewToken')
+          this.onmessage({data:JSON.stringify({mint:'D'.repeat(43),signature:'C'.repeat(86),
+            txType:'create',symbol:'LAUNCH'})});
+      }
+      close() {}
+    }''')
     page.goto((ROOT / 'apps/dashboard/terminal.html').as_uri())
     page.locator('#rows tr').first.wait_for()
     assert page.evaluate('candles.map(r => r[0])') == [1500, 1800]
@@ -54,6 +63,10 @@ with sync_playwright() as pw:
     for width in [1440, 1280, 1024, 850, 768, 390, 360]:
         page.set_viewport_size({'width': width, 'height': 850})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+    page.click('#launchpad')
+    page.locator('#launchRows button').first.wait_for()
+    assert 'LAUNCH' in page.inner_text('#launchRows')
+    page.click('#hideStream')
     page.click('#scanner')
     page.locator('#results button').first.wait_for()
     assert page.locator('#results button').count() == 1
