@@ -28,3 +28,17 @@ jobs:
           cargo run --locked --offline --manifest-path examples/consumer/Cargo.toml -j 2
           node --check apps/dashboard/app.js
           node --check tests/dashboard.js
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m pip install playwright==1.62.0
+          python3 -m playwright install --with-deps chromium
+          node --test tests/feed.test.mjs
+          python3 tests/terminal.py
+          python3 tests/public_demo.py
+          git diff --exit-code -- docs/demo

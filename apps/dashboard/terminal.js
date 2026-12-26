@@ -61,7 +61,8 @@ function avatar(p) {
 }
 
 const chart=mountChart(price,compact,utc);
-const addresses=[
+const sample=globalThis.QFSample;
+const addresses=sample?.ids || [
     '5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9',
     'FAqh648xeeaTqL7du49sztp9nfj5PjRQrfvaMccyd9cz',
     'Gf6xgf1Th9whv79gkuXqkiPmyEdV5LAKkSHSXxWB9icn',
@@ -75,7 +76,7 @@ const gecko='https://api.geckoterminal.com/api/v2/networks/solana/';
 const isAddress=s=>typeof s==='string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 const ranges={'1m':['minute',1,60],'5m':['minute',5,300],'15m':['minute',15,900],
     '1h':['hour',1,3600],'4h':['hour',4,14400],'1d':['day',1,86400]};
-const storageKey='quantforge.favorite-pools.v1';
+const storageKey=sample?'quantforge.sample-favorites.v1':'quantforge.favorite-pools.v1';
 let saved=[];
 try {
     const values=JSON.parse(localStorage.getItem(storageKey));
@@ -88,6 +89,8 @@ let job, generation=0, lookupJob, listing, fresh=true;
 const recent=[], blocked=new Map();
 
 async function request(url, signal) {
+    if(signal.aborted)throw Error('Cancelled');
+    if(sample)return sample.request(url);
     const host=new URL(url).origin;
     if(Date.now()<(blocked.get(host)||0))throw Error('Rate limited · retry later');
     if(host==='https://api.geckoterminal.com') {
@@ -103,7 +106,9 @@ async function request(url, signal) {
         const res=await fetch(url,{signal:controller.signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
         if(res.status===429) {
             const retry=res.headers.get('Retry-After');
-            blocked.set(host,Math.max(Date.now()+60000,Date.now()+1000*Number(retry)||Date.parse(retry)||0));
+            const seconds=Number(retry);
+            const until=retry && Number.isFinite(seconds) ? Date.now()+1000*seconds : Date.parse(retry||'');
+            blocked.set(host,Math.max(Date.now()+60000,Number.isFinite(until)?until:0));
             throw Error('Rate limited · retry later');
         }
         if(!res.ok)throw Error('HTTP '+res.status);
@@ -137,7 +142,7 @@ function parseGecko(json) {
             quote:clean(included.get(quote)?.symbol||names[1]).toUpperCase(),dex:clean(rel.dex?.data?.id),
             price:a.base_token_price_usd,cap:a.market_cap_usd,liq:a.reserve_in_usd,vol:a.volume_usd?.h24,
             activity:a.transactions,moves:a.price_change_percentage,buys:a.transactions?.h24?.buys,sells:a.transactions?.h24?.sells,
-            created:Date.parse(a.pool_created_at), source:'GeckoTerminal'});
+            created:Date.parse(a.pool_created_at), source:sample?'Synthetic':'GeckoTerminal'});
     }
     return [...out.values()];
 }
@@ -156,7 +161,7 @@ function parsePairs(data) {
         id:p.pairAddress,mint:p.baseToken.address,symbol:clean(p.baseToken.symbol).toUpperCase(),
         quote:clean(p.quoteToken.symbol).toUpperCase(),dex:clean(p.dexId),
         logo:/^https:\/\/cdn\.dexscreener\.com\/cms\/images\/[\w-]+(?:\?[^#]*)?$/.test(p.info?.imageUrl)?p.info.imageUrl:null,
-        created:p.pairCreatedAt,source:'DEX Screener',price:p.priceUsd,cap:p.marketCap,liq:p.liquidity?.usd,vol:p.volume?.h24,
+        created:p.pairCreatedAt,source:sample?'Synthetic':'DEX Screener',price:p.priceUsd,cap:p.marketCap,liq:p.liquidity?.usd,vol:p.volume?.h24,
         activity:p.txns,moves:p.priceChange,buys:p.txns?.h24?.buys,sells:p.txns?.h24?.sells
     }));
 }
@@ -241,8 +246,8 @@ function displayMarket() {
     const identity=byId('identity'), metrics=byId('metrics');
     displayActivity(p);
     identity.replaceChildren();metrics.replaceChildren();byId('links').replaceChildren();
-    byId('gecko').href='https://www.geckoterminal.com/solana/pools/'+current;
-    byId('dex').href='https://dexscreener.com/solana/'+current;
+    if(!sample)byId('gecko').href='https://www.geckoterminal.com/solana/pools/'+current;
+    if(!sample)byId('dex').href='https://dexscreener.com/solana/'+current;
     if(!p) {identity.textContent=metadataError?'Pool unavailable':'Loading pool…';return;}
     const name=node('div'), star=node('button'), title=node('b',p.symbol);
     title.append(node('span',' / '+p.quote));
@@ -253,7 +258,7 @@ function displayMarket() {
     star.setAttribute('aria-label',star.title);star.onclick=()=>toggleSaved(p.id);
     star.classList.toggle('saved',saved.includes(p.id));
     identity.append(avatar(p),name,star);
-    document.title=p.symbol+' / '+p.quote+' · QuantForge';
+    document.title=p.symbol+' / '+p.quote+' · QuantForge'+(sample?' · SYNTHETIC':'');
     const last=node('div',null,'lastPrice'), badge=change(p.moves?.h24);
     badge.title='24h price change';
     last.append(node('strong',money(p.price)),badge);
@@ -263,7 +268,7 @@ function displayMarket() {
         ['Volume 24h',compact(p.vol)],['Txns 24h',valid(total)?total.toLocaleString('en-US'):'—']]) {
         const item=node('div');item.append(node('small',label),node('strong',value));metrics.append(item);
     }
-    byId('links').append(copyButton('Mint',p.mint),copyButton('Pool',p.id));
+    if(!sample)byId('links').append(copyButton('Mint',p.mint),copyButton('Pool',p.id));
 }
 
 // Observed swap directions in up to 300 trades, independent of candle
@@ -383,18 +388,18 @@ function status() {
     const warning=metadataError||candleError||tradeError;
     byId('chartNote').classList.toggle('cached',!!candles.length);
     byId('chartNote').textContent=candleError||(!time?(job?'Loading GeckoTerminal…':'No candles available'):'');
-    byId('status').className=(!warning && time && !stale && !job)?'ok':'';
-    const caption = job?'Refreshing…':warning?'Partial data':stale?'Stale bars':lastRead?'Fetched '+utc(lastRead)+' UTC':'No data';
+    byId('status').className=(!sample && !warning && time && !stale && !job)?'ok':'';
+    const caption = sample?'Synthetic snapshot':job?'Refreshing…':warning?'Partial data':stale?'Stale bars':lastRead?'Fetched '+utc(lastRead)+' UTC':'No data';
     byId('status').textContent=caption+(time?' · Last bar '+new Date(time*1000).toISOString().slice(5,16).replace('T',' ')+' UTC':'');
     const note=byId('ageWarning');
-    note.hidden=!stale && !warning;
+    note.hidden=Boolean(sample)||(!stale && !warning);
     note.textContent=(stale?'Stale bars · '+new Date(time*1000).toISOString().slice(5,16).replace('T',' ')+' UTC':'')+
         (warning?(stale?' · ':'')+warning:'');
     byId('refresh').disabled=!!job;
 }
 // Keep only the last successful chart in this tab. The cache is never a
 // substitute for the live response or a source for the simulation engine.
-const chartKey='quantforge.lastChart.v1';
+const chartKey=sample?'quantforge.sample-chart.v1':'quantforge.lastChart.v1';
 function recoverChart(pool,mint,range,seconds) {
     try {
         const cache=JSON.parse(sessionStorage.getItem(chartKey));
@@ -488,6 +493,7 @@ async function refresh(onlyBars=false, justScanned=false) {
 }
 let priceRefresh=false, lastQuote=0;
 function quoteClock(timestamp,message='') {
+    if(sample){byId('quoteClock').textContent='Fictional data · No network';return;}
     byId('quoteClock').textContent=(timestamp?'Quote fetched '+utc(timestamp)+' UTC · ':'')+
         (message||(auto?'Price checks 5s · Bars 30s':'Checks paused'));
 }
@@ -557,7 +563,7 @@ function results(items,mode) {
     byId('results').replaceChildren();
     byId('feedback').textContent=items.length?items.length+' Solana pools · Age since pool creation · 24h volume':
         mode==='Watchlist'?'Star a pool in the terminal to save it here.':'No Solana pools found.';
-    if(feeds[mode])byId('feedback').textContent+=' · GeckoTerminal sample, all token types';
+    if(feeds[mode])byId('feedback').textContent+=sample?' · Fictional sample':' · GeckoTerminal sample, all token types';
     for(const p of items) {
         const button=node('button'), desc=node('div'), values=node('span',compact(p.vol));
         desc.append(node('b',p.symbol+' / '+p.quote),node('small',p.dex+' · '+short(p.id)+' · '+age(p.created)));
@@ -659,7 +665,7 @@ async function loadPanel() {
     if(panelMode!=='New pools' || panelJob || picker.open || document.hidden)return;
     const controller=panelJob=new AbortController();
     const status=byId('poolStatus'), rows=byId('inlinePools');
-    status.textContent='Checking GeckoTerminal…';
+    status.textContent=sample?'Loading fictional pools…':'Checking GeckoTerminal…';
     try {
         const data=await request(gecko+'new_pools?'+include+'&page=1',controller.signal);
         if(controller.signal.aborted)return;
@@ -716,4 +722,8 @@ setInterval(()=>{
     else status();
     if(auto && Date.now()>=panelDue)loadPanel();
 },3000);
+if(sample){
+    auto=false;byId('auto').hidden=true;byId('refresh').hidden=true;byId('gecko').hidden=true;byId('dex').hidden=true;
+    quoteClock(0);
+}
 displayMarket();refresh();displayTable();

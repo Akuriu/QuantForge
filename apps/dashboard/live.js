@@ -10,9 +10,9 @@
     function statusText() {
         const receiving=last && Date.now()-last<90000 && state==='Receiving';
         indicator.classList.toggle('receiving',Boolean(receiving));
-        const source=cloud?'Cloud relay':'This tab only';
+        const source=sample?'Fictional snapshot':cloud?'Cloud relay':'This tab only';
         indicator.title=source+' · '+state;
-        byId('launchStatus').textContent='Pump.fun · '+state+' · Receipt UTC';
+        byId('launchStatus').textContent=(sample?'Synthetic · ':'Pump.fun · ')+state+' · Receipt UTC';
         byId('feedStatus').textContent=source+' · '+state+
             (last?' · Last receipt '+utc(last)+' UTC':' · No events yet')+
             (stored?' · Stored '+utc(stored)+' UTC':'');
@@ -47,7 +47,7 @@
         state='Paused';statusText();
     }
     function connect() {
-        if(socket || !auto || document.hidden)return;
+        if(sample || socket || !auto || document.hidden)return;
         state='Connecting';statusText();
         if(cloud) {
             const source=socket=new EventSource('/events');
@@ -93,5 +93,7 @@
     window.addEventListener('pagehide',stop);
     window.addEventListener('pageshow',sync);
     setInterval(statusText,15000);
-    sync();
+    if(sample){
+        state='Synthetic snapshot';for(const event of sample.launches)remember(event);statusText();
+    }else sync();
 })();

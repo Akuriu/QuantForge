@@ -27,3 +27,17 @@ Register a versioned identifier in `src/lab.rs`. Add its causal predicate to `de
 ## Review checklist
 
 Describe the hypothesis before looking at outcomes. Report losses, exclusions and changes to data coverage. Supply small original synthetic fixtures and unit conventions. Verify negative cases and document any changed public contract. Identify AI assistance and code provenance. Keep provider dumps, generated reports and local databases out of pull requests. Follow [SECURITY.md](SECURITY.md) for sensitive reports.
+
+## Browser terminal and static demo
+
+```sh
+python3 scripts/public_demo.py
+node --test tests/feed.test.mjs
+python3 -m pip install playwright
+python3 -m playwright install chromium
+python3 tests/terminal.py
+python3 tests/public_demo.py
+git diff --exit-code -- docs/demo
+```
+
+Run browser checks in an isolated environment. The two suites use controlled responses or fictional data and do not require market access. Regenerate the distributable HTML after editing terminal assets. Keep the synthetic adapter separate from the live path.

@@ -18,3 +18,5 @@ datasets/
 __pycache__/
 MemeForge-v3.md
 QuantForge-v3.md
+
+.checks/

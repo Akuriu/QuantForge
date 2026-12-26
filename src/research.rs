@@ -9,7 +9,11 @@ use std::collections::BTreeMap;
 const MULTIPLES: [u64; 7] = [2, 5, 10, 50, 100, 1000, 10000];
 
 fn ratio(n: usize, d: usize) -> Option<f64> {
-    (d != 0).then(|| n as f64 / d as f64)
+    if d == 0 {
+        None
+    } else {
+        Some(n as f64 / d as f64)
+    }
 }
 
 fn evaluate(series: &[&Tick], p: &Policy) -> Value {
