@@ -10,13 +10,20 @@
 </head>
 <body>
 <header>
-  <div class="brand"><svg viewBox="0 0 32 32" width="31" aria-hidden="true"><path fill="#52e3ca" d="M1 17 10 3h16l5 8-5 7-5-8h-7l-5 7 4 6h7l5 7H9Z"/><path fill="#ad9aff" d="M14 15h8l10 15h-8Z"/></svg>QuantForge</div>
-  <nav><button id="terminal" aria-current="page">Terminal</button><button id="scanner">Scanner</button><button id="launchpad">Launches</button><button id="favorites">Watchlist</button></nav>
+  <div class="brand"><svg viewBox="0 0 36 36" width="32" aria-hidden="true"><path fill="#4aebcd" d="M1 18 10 3h17l8 13-5 8-8-13h-8l-4 7 4 7h6l5 8H10Z"/><path fill="#ae9aff" d="M15 16h9l11 17h-9Z"/></svg>QuantForge</div>
+  <nav aria-label="Workspace">
+    <button id="terminal" aria-current="page"><i data-icon="candles"></i>Terminal</button>
+    <button id="scanner"><i data-icon="scan"></i>Scanner</button>
+    <button id="launchpad"><i data-icon="rocket"></i>Launches</button>
+    <button id="favorites"><i data-icon="star"></i>Watchlist</button>
+  </nav>
   <button id="find" aria-label="Search token or mint"><i data-icon="search"></i><span>Search token or mint</span><kbd>/</kbd></button>
-  <div class="network"><i class="sol"></i>Solana</div><strong class="mode">Read only</strong>
+  <div class="network"><i class="sol"></i>Solana</div>
+  <strong class="mode" title="Research only. No wallet or trading."><i data-icon="shield"></i>Read only</strong>
 </header>
 <section class="summary">
   <div id="identity"></div><div id="metrics"></div>
+  <div id="ageWarning" hidden></div>
   <button id="refresh" title="Refresh all feeds" aria-label="Refresh all feeds"><i data-icon="refresh"></i></button>
 </section>
 <main>
@@ -25,18 +32,28 @@
       <div id="intervals" class="tabs" aria-label="Candle interval">
         <button>1m</button><button aria-pressed="true">5m</button><button>15m</button><button>1h</button><button>4h</button><button>1d</button>
       </div>
-      <div class="tabs">
-        <button id="candles" aria-label="Candlesticks" aria-pressed="true"><i data-icon="candles"></i></button>
-        <button id="line" aria-label="Line chart" aria-pressed="false"><i data-icon="line"></i></button>
+      <div class="tabs styleTabs">
+        <button id="candles" aria-label="Candlesticks" title="Candlesticks" aria-pressed="true"><i data-icon="candles"></i></button>
+        <button id="line" aria-label="Line chart" title="Line chart" aria-pressed="false"><i data-icon="line"></i></button>
       </div>
-      <button id="ema" aria-pressed="true">EMA 20</button>
-      <button id="volume" aria-pressed="true">Vol</button>
+      <div class="studies">
+        <button id="ema" title="Exponential moving average, 20 bars" aria-pressed="true">EMA 20</button>
+        <button id="volume" title="Candle volume" aria-pressed="true">Vol</button>
+        <button id="rsi" title="Relative strength index, 14 bars" aria-pressed="true">RSI 14</button>
+      </div>
       <div class="spacer"></div>
-      <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
-      <button id="reset" aria-label="Reset chart"><i data-icon="reset"></i></button>
-      <button id="expand" aria-label="Toggle full chart" aria-pressed="false"><i data-icon="expand"></i></button>
+      <button id="expand" title="Full chart" aria-label="Toggle full chart" aria-pressed="false"><i data-icon="expand"></i></button>
     </div>
-    <div id="legend"></div>
+    <div class="rail" aria-label="Chart tools">
+      <button id="crosshair" title="Pan and inspect" aria-label="Pan and inspect" aria-pressed="true"><i data-icon="cross"></i></button>
+      <button id="measure" title="Measure change between closes. Drag across the chart." aria-label="Measure between closes" aria-pressed="false"><i data-icon="ruler"></i></button>
+      <button id="profile" title="USD volume by candle close, split by candle direction" aria-label="Volume by close" aria-pressed="true"><i data-icon="profile"></i></button>
+      <button id="events" title="Show closed-bar EMA crossings" aria-label="EMA crossing markers" aria-pressed="false"><i data-icon="signal"></i></button>
+      <button id="zoomIn" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+      <button id="zoomOut" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+      <button id="reset" title="Reset zoom and measurement" aria-label="Reset chart"><i data-icon="reset"></i></button>
+    </div>
+    <div class="legendBar"><div id="legend"></div><span id="chartHint"></span></div>
     <div class="canvasBox">
       <canvas id="chart" aria-label="USD price chart. Drag to pan, scroll to zoom. Candle values are also in the table below."></canvas>
       <div id="chartNote" role="status"></div>
@@ -44,29 +61,41 @@
   </section>
   <aside>
     <section class="activity">
-      <div class="sectionHead"><h2>Pool activity</h2><span class="unit">24H</span></div>
-      <div id="flow"></div><div id="quoteClock"></div>
+      <div class="sectionHead"><h2><i data-icon="wave"></i>Pool activity</h2><span id="flowWindow" class="unit">24h</span></div>
+      <div id="flow"></div>
     </section>
     <section class="markets">
-      <div class="sectionHead"><h2>Solana pools</h2><button id="add" aria-label="Find more pools"><i data-icon="search"></i></button></div>
-      <div class="cols"><span>Pair</span><span>Price USD</span><span>24h</span></div>
-      <div id="pairs"></div>
-      <div id="marketNote" role="status"></div>
+      <div class="sectionHead">
+        <div id="marketTabs" class="tabs"><button aria-pressed="true">Markets</button><button>New pools</button><button>Launches</button></div>
+        <button id="add" aria-label="Open full list" title="Open full list"><i data-icon="open"></i></button>
+      </div>
+      <div id="poolPanel">
+        <div class="cols"><span>Pair</span><span>Price USD</span><span>24h</span></div>
+        <div id="pairs"></div><div id="marketNote" role="status"></div>
+      </div>
+      <div id="newPanel" hidden><div id="poolStatus" class="note" role="status"></div><div id="inlinePools"></div></div>
+      <div id="livePanel" hidden><div id="launchStatus" class="note" role="status"></div><div id="inlineLaunches"></div></div>
     </section>
+    <button class="monitor" id="monitor" title="Review EMA crossings on closed candles">
+      <span class="monitorIcon"><i data-icon="signal"></i></span>
+      <span><b>Signal lab</b><small id="signalNote">Waiting for candles</small></span><i data-icon="chevron"></i>
+    </button>
     <div class="links" id="links"></div>
   </aside>
   <section class="tape">
-    <div class="sectionHead"><div id="switcher" class="tabs"><button aria-pressed="true">Trades</button><button>Candles</button></div>
+    <div class="sectionHead">
+      <div id="switcher" class="tabs"><button aria-pressed="true"><i data-icon="list"></i>Trades</button><button><i data-icon="wave"></i>Flow</button><button><i data-icon="signal"></i>Signals</button><button><i data-icon="candles"></i>Candles</button></div>
       <span class="unit" id="tableNote"></span>
       <select aria-label="Filter trades" id="side"><option value="">All trades</option><option value="buy">Buys</option><option value="sell">Sells</option></select>
     </div>
-    <div class="scroll"><table><thead id="thead"></thead><tbody id="rows"></tbody></table></div>
+    <div class="scroll"><table><thead id="thead"></thead><tbody id="rows"></tbody></table><div id="analysis" hidden></div></div>
   </section>
 </main>
 <footer>
   <span id="status" role="status"></span>
   <button id="auto" aria-pressed="true">Auto · 5s</button>
-  <span class="spacer"></span><a id="gecko" rel="noopener" target="_blank">GeckoTerminal ↗</a>
+  <span class="spacer"></span><span id="quoteClock"></span>
+  <a id="gecko" rel="noopener" target="_blank">GeckoTerminal ↗</a>
   <a id="dex" rel="noopener" target="_blank">DEX Screener ↗</a>
 </footer>
 <dialog id="picker" aria-labelledby="modalTitle">

@@ -12,13 +12,17 @@
         indicator.classList.toggle('receiving',Boolean(receiving));
         const source=cloud?'Cloud relay':'This tab only';
         indicator.title=source+' · '+state;
+        byId('launchStatus').textContent='Pump.fun · '+state+' · Receipt UTC';
         byId('feedStatus').textContent=source+' · '+state+
             (last?' · Last receipt '+utc(last)+' UTC':' · No events yet')+
             (stored?' · Stored '+utc(stored)+' UTC':'');
     }
     function render() {
-        if(!dialog.open)return;
-        const rows=byId('launchRows'),list=document.createDocumentFragment();
+        if(dialog.open)renderRows(byId('launchRows'));
+        if(!byId('livePanel').hidden)renderRows(byId('inlineLaunches'));
+    }
+    function renderRows(rows) {
+        const list=document.createDocumentFragment();
         for(const item of [...events.values()].reverse()) {
             const row=node('button'), desc=node('span'), tag=node('span',item.kind==='create'?'New token':'Migration');
             desc.append(node('b',item.symbol||short(item.mint)),node('small',short(item.mint)));
@@ -79,6 +83,7 @@
             timer=setTimeout(connect,Math.min(60000,2000*2**Math.min(5,failures++)));
         };
     }
+    byId('marketTabs').addEventListener('click',render);
     byId('cloudInfo').hidden=!cloud;
     indicator.onclick=()=>{dialog.showModal();statusText();render();};
     byId('hideStream').onclick=()=>dialog.close();

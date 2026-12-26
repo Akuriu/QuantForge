@@ -1,12 +1,23 @@
 'use strict';
 const byId = id => document.getElementById(id);
 const paths = {
+    scan:'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M2 12h20M6 8h6',
+    rocket:'M10 15l-5-5 5-1C14 2 21 3 21 3s1 7-6 11l-1 5-5-5M6 14l-3 6 6-3M17 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+    star:'M12 2l3 6.4 7 1-5 5 1.2 7L12 18l-6.2 3.4L7 14.4l-5-5 7-1Z',
+    shield:'M12 2 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5ZM8.5 12l2.5 2.5 5-5',
+    cross:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 1v6m0 10v6M1 12h6m10 0h6M12 12h.01',
+    ruler:'M2 16 16 2l6 6L8 22ZM6 12l3 3m0-6 2 2m1-5 3 3',
+    profile:'M3 3v18M6 5h8M6 9h15M6 13h11M6 17h6M6 21h10',
+    signal:'M3 18h3v3H3zM10 10h3v11h-3zM17 3h3v18h-3z',
+    plus:'M4 12h16M12 4v16',minus:'M4 12h16',
+    wave:'M2 12h5l3-9 4 18 3-9h5',list:'M3 6h2m4 0h12M3 12h2m4 0h12M3 18h2m4 0h12',
+    open:'M6 18 18 6M7 6h11v11',chevron:'m9 6 6 6-6 6',
     search:'M18 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M16 15l6 6',
     refresh:'M20 10a8 8 0 1 0-1 7M20 4v6h-6',
     candles:'M7 2v5m0 9v6M4 7h6v9H4zM17 2v8m0 8v4m-3-12h6v8h-6z',
     line:'M2 19l7-9 5 4 8-11',
     expand:'M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6',
-    reset:'M3 11l9-8 9 8M6 9v12h12V9',
+    reset:'M4 11a8 8 0 1 1 3 8M4 4v7h7',
     copy:'M9 9h11v12H9zM15 5V3H4v12h2'
 };
 function icon(name) {
@@ -125,7 +136,7 @@ function parseGecko(json) {
         out.set(a.address,{id:a.address,mint:base.slice(7),symbol:clean(included.get(base)?.symbol||names[0]).toUpperCase(),
             quote:clean(included.get(quote)?.symbol||names[1]).toUpperCase(),dex:clean(rel.dex?.data?.id),
             price:a.base_token_price_usd,cap:a.market_cap_usd,liq:a.reserve_in_usd,vol:a.volume_usd?.h24,
-            moves:a.price_change_percentage,buys:a.transactions?.h24?.buys,sells:a.transactions?.h24?.sells,
+            activity:a.transactions,moves:a.price_change_percentage,buys:a.transactions?.h24?.buys,sells:a.transactions?.h24?.sells,
             created:Date.parse(a.pool_created_at), source:'GeckoTerminal'});
     }
     return [...out.values()];
@@ -146,7 +157,7 @@ function parsePairs(data) {
         quote:clean(p.quoteToken.symbol).toUpperCase(),dex:clean(p.dexId),
         logo:/^https:\/\/cdn\.dexscreener\.com\/cms\/images\/[\w-]+(?:\?[^#]*)?$/.test(p.info?.imageUrl)?p.info.imageUrl:null,
         created:p.pairCreatedAt,source:'DEX Screener',price:p.priceUsd,cap:p.marketCap,liq:p.liquidity?.usd,vol:p.volume?.h24,
-        moves:p.priceChange,buys:p.txns?.h24?.buys,sells:p.txns?.h24?.sells
+        activity:p.txns,moves:p.priceChange,buys:p.txns?.h24?.buys,sells:p.txns?.h24?.sells
     }));
 }
 function parseTrades(data,mint) {
@@ -182,6 +193,34 @@ function toggleSaved(id) {
     try {localStorage.setItem(storageKey,JSON.stringify(saved));} catch {window.alert('Watchlist saved for this session only.');}
     displayMarket();
 }
+const periods=[['5m','m5'],['1h','h1'],['6h','h6'],['24h','h24']];
+let windowKey='h24';
+function displayActivity(p) {
+    const moves=node('div',null,'change');
+    for(const [label,k] of periods) {
+        const cell=node('button');
+        cell.setAttribute('aria-pressed',String(k===windowKey));
+        cell.append(node('small',label),change(p?.moves?.[k],'strong'));
+        cell.title=label+' price change and transaction counts';
+        cell.onclick=()=>{windowKey=k;displayActivity(p);};
+        moves.append(cell);
+        if(k===windowKey)byId('flowWindow').textContent=label+' · Transactions';
+    }
+    const labels=node('div',null,'quote'), meter=node('div',null,'meter');
+    const activity=p?.activity?.[windowKey];
+    const buys=number(activity?.buys), sells=number(activity?.sells), total=buys+sells;
+    for(const [label,value,color] of [['Buys',buys,'up'],['Sells',sells,'down']]) {
+        const group=node('span');
+        group.append(node('small',label+' '),node('strong',valid(value)?value.toLocaleString('en-US'):'—',color));
+        if(Number.isFinite(total)&&total>0&&buys>=0&&sells>=0) {
+            const bar=node('div',null,color);bar.style.width=100*value/total+'%';meter.append(bar);
+            group.append(node('small',' · '+(100*value/total).toFixed(1)+'%'));
+        }
+        labels.append(group);
+    }
+    byId('flow').replaceChildren(moves,labels,meter);
+}
+
 function displayMarket() {
     const p=pools.get(current);
     byId('marketNote').textContent=metadataError;
@@ -193,48 +232,112 @@ function displayMarket() {
         if(!other)continue;
         const row=node('button',null,'pRow'), token=node('span',null,'token');
         if(id===current)row.setAttribute('aria-current','true');
-        token.append(avatar(other),node('span',other.symbol));
+        const name=node('span',other.symbol);
+        name.append(node('small',other.quote+' · '+other.dex));token.append(avatar(other),name);
         row.append(token,node('span',price(number(other.price))),change(other.moves?.h24));
         row.title=other.symbol+'/'+other.quote+' · '+other.dex+' · '+id;
         row.onclick=()=>choose(other);list.append(row);
     }
-    const identity=byId('identity'), metrics=byId('metrics'), flow=byId('flow');
-    identity.replaceChildren();metrics.replaceChildren();flow.replaceChildren();byId('links').replaceChildren();
+    const identity=byId('identity'), metrics=byId('metrics');
+    displayActivity(p);
+    identity.replaceChildren();metrics.replaceChildren();byId('links').replaceChildren();
     byId('gecko').href='https://www.geckoterminal.com/solana/pools/'+current;
     byId('dex').href='https://dexscreener.com/solana/'+current;
     if(!p) {identity.textContent=metadataError?'Pool unavailable':'Loading pool…';return;}
-    const name=node('div'), star=node('button',saved.includes(p.id)?'★':'☆');
-    name.append(node('b',p.symbol+' / '+p.quote),node('small',p.dex+' · '+short(p.id)+' · '+p.source));
+    const name=node('div'), star=node('button'), title=node('b',p.symbol);
+    title.append(node('span',' / '+p.quote));
+    name.append(title,node('small',p.dex+' · '+short(p.id)));
+    name.title=p.source+' · '+p.id;
+    star.append(icon('star'));
     star.title=saved.includes(p.id)?'Remove from watchlist':'Add to watchlist';
     star.setAttribute('aria-label',star.title);star.onclick=()=>toggleSaved(p.id);
-    if(saved.includes(p.id))star.style.color='#f1c276';
+    star.classList.toggle('saved',saved.includes(p.id));
     identity.append(avatar(p),name,star);
     document.title=p.symbol+' / '+p.quote+' · QuantForge';
-    for(const [label,value] of [['Price USD',money(p.price)],['24h change',change(p.moves?.h24,'strong')],
-        ['Liquidity',compact(p.liq)],['Volume 24h',compact(p.vol)],['Market cap',compact(p.cap)]]) {
-        const item=node('div');item.append(node('small',label),typeof value==='string'?node('strong',value):value);metrics.append(item);
+    const last=node('div',null,'lastPrice'), badge=change(p.moves?.h24);
+    badge.title='24h price change';
+    last.append(node('strong',money(p.price)),badge);
+    metrics.append(last);
+    const total=number(p.buys)+number(p.sells);
+    for(const [label,value] of [['Market cap',compact(p.cap)],['Liquidity',compact(p.liq)],
+        ['Volume 24h',compact(p.vol)],['Txns 24h',valid(total)?total.toLocaleString('en-US'):'—']]) {
+        const item=node('div');item.append(node('small',label),node('strong',value));metrics.append(item);
     }
-    const moves=node('div',null,'change');
-    for(const [label,k] of [['5m','m5'],['1h','h1'],['6h','h6'],['24h','h24']]) {
-        const cell=node('div');cell.append(node('small',label),change(p.moves?.[k],'strong'));moves.append(cell);
-    }
-    const labels=node('div',null,'quote'), meter=node('div',null,'meter'), counts=node('div',null,'quote');
-    const buys=number(p.buys), sells=number(p.sells), total=buys+sells;
-    labels.append(node('small','Buys · 24h'),node('small','Sells · 24h'));
-    for(const [value,color] of [[buys,'up'],[sells,'down']]) {
-        if(Number.isFinite(total)&&total>0&&buys>=0&&sells>=0) {
-            const bar=node('div',null,color);bar.style.width=100*value/total+'%';meter.append(bar);
-        }
-        counts.append(node('strong',valid(value)?value.toLocaleString('en-US'):'—',color));
-    }
-    flow.append(moves,labels,meter,counts);
     byId('links').append(copyButton('Mint',p.mint),copyButton('Pool',p.id));
 }
 
+// Observed swap directions in up to 300 trades, independent of candle
+// direction and the provider's rolling transaction counts.
+function displayFlow(panel) {
+    const samples=trades.filter(t=>valid(t.total)).reverse();
+    if(!samples.length) {
+        panel.append(node('p',tradeError||'Waiting for swaps with a USD amount.'));return;
+    }
+    const totals={buy:0,sell:0};
+    for(const t of samples)totals[t.side]+=+t.total;
+    const total=totals.buy+totals.sell;
+    const stats=node('div',null,'flowStats');
+    for(const side of ['buy','sell']) {
+        const share=total?' · '+(totals[side]*100/total).toFixed(1)+'%':'';
+        const cell=node('span',side==='buy'?'Buys ':'Sells ');
+        cell.append(node('b',compact(totals[side])+share,side==='buy'?'up':'down'));
+        stats.append(cell);
+    }
+    const plot=node('div',null,'flowPlot');
+    const chunk=Math.ceil(samples.length/48), bins=[];
+    for(let i=0;i<samples.length;i+=chunk) {
+        const group=samples.slice(i,i+chunk);
+        const item={buy:0,sell:0,stamp:group[0].time};
+        for(const t of group)item[t.side]+=+t.total;
+        bins.push(item);
+    }
+    const max=Math.max(...bins.map(b=>b.buy+b.sell))||1;
+    for(const b of bins) {
+        const col=node('div');
+        col.title=utc(b.stamp)+' UTC · Buys '+money(b.buy)+' · Sells '+money(b.sell);
+        for(const side of ['buy','sell']) {
+            const part=node('div',null,side==='buy'?'up':'down');
+            part.style.height=(100*b[side]/max)+'%';col.append(part);
+        }
+        plot.append(col);
+    }
+    panel.append(stats,plot,node('small',samples.length+' priced swaps · Up to '+chunk+' swaps per bar · Oldest to newest'));
+}
+function displaySignals(panel) {
+    const signals=chart.crossings();
+    panel.append(node('p','EMA 20 crossings · '+frame+' closed candles · UTC · Historical observations only'));
+    if(!signals.length) {
+        panel.append(node('small',candleError||'No crossings in this sample. At least 21 consecutive bars required.'));return;
+    }
+    for(const e of [...signals].reverse()) {
+        const item=node('button',null,'signalRow');
+        item.title='Inspect the crossing candle';
+        item.onclick=()=>{
+            chart.inspect(e.index);
+            document.querySelector('.plot').scrollIntoView({block:'nearest'});
+        };
+        item.append(node('span',new Date(e.time*1000).toISOString().slice(5,16).replace('T',' ')),
+            node('b',e.up?'Crossed above':'Crossed below',e.up?'up':'down'),
+            node('span','Close '+money(e.close)),node('span','EMA '+money(e.avg)),
+            node('span','RSI '+e.rsi.toFixed(1)));
+        panel.append(item);
+    }
+}
 function displayTable() {
     const isTrade=showing==='Trades';
     const scroll=byId('rows').closest('.scroll'), pos=scroll.scrollTop;
     byId('side').hidden=!isTrade;
+    const analysis=byId('analysis');
+    analysis.hidden=isTrade || showing==='Candles';
+    scroll.querySelector('table').hidden=!analysis.hidden;
+    analysis.replaceChildren();
+    if(!analysis.hidden) {
+        const flow=showing==='Flow';
+        byId('tableNote').textContent=(flow?tradeError:candleError)||(flow?'Sample · USD':'EMA 20');
+        if(flow)displayFlow(analysis);else displaySignals(analysis);
+        scroll.scrollTop=pos;return;
+    }
+    scroll.querySelector('table').classList.toggle('tradeTable',isTrade);
     const headers=isTrade?['Time UTC','Side','Price USD','Amount','Total USD','Explorer']:['Start UTC','Open','High','Low','Close','Volume USD'];
     const head=node('tr');
     for(const text of headers)head.append(node('th',text));
@@ -249,17 +352,23 @@ function displayTable() {
     }
     const error=isTrade?tradeError:candleError;
     if(isTrade) {
+        const max=Math.max(...trades.map(t=>valid(t.total)?+t.total:0))||1;
         for(const t of trades) {
             if(byId('side').value && byId('side').value!==t.side)continue;
             const buy=t.side==='buy';
             let link='—';
             if(typeof t.hash==='string' && /^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(t.hash)) {
-                link=node('a',short(t.hash)+' ↗');link.href='https://solscan.io/tx/'+t.hash;
+                link=node('a');link.append(node('span',short(t.hash)),icon('open'));
+                link.title='View transaction on Solscan';link.setAttribute('aria-label',link.title);link.href='https://solscan.io/tx/'+t.hash;
                 link.target='_blank';link.rel='noopener';
             }
             const stamp=new Date(t.time).toISOString();
-            row([stamp.slice(5,10)+' '+utc(t.time),node('span',buy?'Buy':'Sell',buy?'up':'down'),money(t.price),
-                valid(t.amount)?formatter.format(t.amount):'—',valid(t.total)?'$'+(+t.total).toFixed(2):'—',link]);
+            const total=node('span',valid(t.total)?'$'+(+t.total).toFixed(2):'—',buy?'size up':'size down');
+            if(valid(t.total))total.style.setProperty('--size',(100*(+t.total)/max)+'%');
+            const time=node('time');time.dateTime=stamp;time.title=stamp;
+            time.append(node('span',stamp.slice(5,10)+' '),utc(t.time));
+            row([time,node('span',buy?'Buy':'Sell',buy?'badge up':'badge down'),
+                money(t.price),valid(t.amount)?formatter.format(t.amount):'—',total,link]);
         }
     } else {
         for(const [t,o,h,l,c,v] of [...candles].reverse())
@@ -277,6 +386,10 @@ function status() {
     byId('status').className=(!warning && time && !stale && !job)?'ok':'';
     const caption = job?'Refreshing…':warning?'Partial data':stale?'Stale bars':lastRead?'Fetched '+utc(lastRead)+' UTC':'No data';
     byId('status').textContent=caption+(time?' · Last bar '+new Date(time*1000).toISOString().slice(5,16).replace('T',' ')+' UTC':'');
+    const note=byId('ageWarning');
+    note.hidden=!stale && !warning;
+    note.textContent=(stale?'Stale bars · '+new Date(time*1000).toISOString().slice(5,16).replace('T',' ')+' UTC':'')+
+        (warning?(stale?' · ':'')+warning:'');
     byId('refresh').disabled=!!job;
 }
 // Keep only the last successful chart in this tab. The cache is never a
@@ -292,7 +405,7 @@ function recoverChart(pool,mint,range,seconds) {
             data:{attributes:{ohlcv_list:cache.rows}}},mint,seconds);
         if(!data.length)return '';
         candles=data;
-        chart.update(candles,seconds,true);
+        chart.update(candles,seconds,true,cache.timestamp/1000);
         return ' · Cached '+utc(cache.timestamp)+' UTC';
     } catch {return '';}
 }
@@ -300,7 +413,7 @@ async function refresh(onlyBars=false, justScanned=false) {
     job?.abort();
     const id=++generation, pool=current, range=frame;
     const signal=(job=new AbortController()).signal;
-    const [unit,aggregate,seconds]=ranges[range];
+    const [unit,aggregate,seconds]=ranges[range], requested=Date.now();
     nextRead=Date.now()+30000;
     status();
     const addressList=[...new Set([pool,...addresses,...saved])];
@@ -344,9 +457,9 @@ async function refresh(onlyBars=false, justScanned=false) {
             if(!p)throw Error('Select a known Solana pool');
             const parsed=parseCandles(payload,p.mint,seconds);
             if(!parsed.length)throw Error('No candles for '+range);
-            candles=parsed;candleError='';chart.update(candles,seconds,fresh);fresh=false;
+            candles=parsed;candleError='';chart.update(candles,seconds,fresh,requested/1000);fresh=false;
             try {
-                sessionStorage.setItem(chartKey,JSON.stringify({pool,mint:p.mint,range,rows:parsed,timestamp:Date.now()}));
+                sessionStorage.setItem(chartKey,JSON.stringify({pool,mint:p.mint,range,rows:parsed,timestamp:requested}));
             } catch { /* Optional, bounded to one chart. */ }
         } catch(e) {
             if(id!==generation)return;
@@ -376,7 +489,7 @@ async function refresh(onlyBars=false, justScanned=false) {
 let priceRefresh=false, lastQuote=0;
 function quoteClock(timestamp,message='') {
     byId('quoteClock').textContent=(timestamp?'Quote fetched '+utc(timestamp)+' UTC · ':'')+
-        (message||'Price checks 5s · Bars 30s');
+        (message||(auto?'Price checks 5s · Bars 30s':'Checks paused'));
 }
 async function refreshPrice() {
     if(job || priceRefresh || !auto || document.hidden)return;
@@ -404,6 +517,7 @@ function clearBars() {
 }
 function choose(p) {
     byId('picker').close();
+    if(matchMedia('(max-width: 860px)').matches)window.scrollTo(0,0);
     if(current===p.id && !metadataError)return;
     current=p.id;lastQuote=0;quoteClock(0);pools.set(current,p);trades=[];tradeError=metadataError='';
     clearBars();displayMarket();displayTable();
@@ -525,7 +639,7 @@ byId('close').onclick=()=>picker.close();
 byId('terminal').onclick=()=>{picker.close();chart.reset();window.scrollTo(0,0);};
 byId('scanner').onclick=()=>openPicker('New pools');
 byId('favorites').onclick=()=>openPicker('Watchlist');
-byId('find').onclick=byId('add').onclick=()=>openPicker('Search Solana');
+byId('find').onclick=()=>openPicker('Search Solana');
 document.addEventListener('keydown',e=>{
     if(picker.open || byId('stream').open)return;
     if(e.key==='/'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();openPicker('Search Solana');}
@@ -539,16 +653,60 @@ function tabs(id,select) {
         select(btn.textContent);
     };
 }
+// The compact scanner shares the rate limiter with the full scanner.
+let panelMode='Markets', panelJob, panelDue=0;
+async function loadPanel() {
+    if(panelMode!=='New pools' || panelJob || picker.open || document.hidden)return;
+    const controller=panelJob=new AbortController();
+    const status=byId('poolStatus'), rows=byId('inlinePools');
+    status.textContent='Checking GeckoTerminal…';
+    try {
+        const data=await request(gecko+'new_pools?'+include+'&page=1',controller.signal);
+        if(controller.signal.aborted)return;
+        const fresh=parseGecko(data), items=document.createDocumentFragment();
+        for(const p of fresh) {
+            const btn=node('button',null,'newRow'), name=node('span',p.symbol+' / '+p.quote);
+            name.append(node('small',p.dex+' · '+short(p.id)));
+            btn.append(avatar(p),name,node('small',age(p.created)),node('b',compact(p.liq)));
+            btn.title=p.id;btn.onclick=()=>choose(p);items.append(btn);
+        }
+        rows.replaceChildren(items);
+        status.textContent=fresh.length?'Pool age · Liquidity · Fetched '+utc(Date.now())+' UTC':'No recent pools returned';
+    } catch(e) {
+        if(!controller.signal.aborted)status.textContent=e.message+(rows.childElementCount?' · Previous results':'');
+    } finally {
+        if(panelJob===controller){panelJob=null;panelDue=Date.now()+30000;}
+    }
+}
+tabs('marketTabs',mode=>{
+    panelMode=mode;
+    panelJob?.abort();panelJob=null;
+    for(const [id,name] of [['poolPanel','Markets'],['newPanel','New pools'],['livePanel','Launches']])
+        byId(id).hidden=mode!==name;
+    if(mode==='New pools')loadPanel();
+});
+byId('add').onclick=()=>{
+    if(panelMode==='Launches')byId('launchpad').click();
+    else openPicker(panelMode==='New pools'?panelMode:'Search Solana');
+};
+byId('monitor').onclick=()=>{
+    byId('switcher').children[2].click();
+    if(byId('events').getAttribute('aria-pressed')!=='true')byId('events').click();
+    document.querySelector('.tape').scrollIntoView({block:'nearest'});
+};
 tabs('intervals',value=>{
     frame=value;clearBars();displayTable();
     refresh(!job && !!pools.get(current) && !tradeError && !metadataError);
 });
 tabs('switcher',value=>{showing=value;displayTable();byId('rows').closest('.scroll').scrollTop=0;});
-byId('side').onchange=displayTable;
-byId('refresh').onclick=()=>refresh();
+byId('side').onchange=()=>{
+    displayTable();byId('rows').closest('.scroll').scrollTop=0;
+};
+byId('refresh').onclick=()=>{refresh();loadPanel();};
 byId('auto').onclick=()=>{
     auto=!auto;byId('auto').setAttribute('aria-pressed',String(auto));
     byId('auto').textContent=auto?'Auto · 5s':'Auto off';
+    quoteClock(lastQuote);
 };
 setInterval(()=>{
     if(document.hidden)return;
@@ -556,5 +714,6 @@ setInterval(()=>{
         openPicker(listing,'',1,true);
     if(auto && !job && Date.now()>=nextRead)refresh();
     else status();
+    if(auto && Date.now()>=panelDue)loadPanel();
 },3000);
 displayMarket();refresh();displayTable();

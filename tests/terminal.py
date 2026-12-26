@@ -56,11 +56,45 @@ with sync_playwright() as pw:
     assert page.evaluate('trades[0].side') == 'buy'
     assert page.evaluate("""recoverChart(current, pools.get(current).mint, '1h', 3600) === ''""")
     assert page.evaluate("""recoverChart(current, pools.get(current).mint, frame, 300).includes('Cached')""")
+    # Twenty flat closes, one up-cross and a gap. Reject provisional
+    # crossings and require a new warm-up period after missing bars.
+    assert page.evaluate("""() => {
+        const rows=Array.from({length:20},(_,i)=>[i*60,10,10,10,10,1]);
+        rows.push([1200,10,11,10,11,2],[1320,11,11,9,9,1]);
+        const before=studies(rows,60,1259), after=studies(rows,60,1260);
+        return !before.crossings.length && after.crossings.length===1 &&
+            after.crossings[0].up && after.crossings[0].time===1260 &&
+            after.rsi[14]===50 && after.rsi[20]===100 && after.ema[19]===10 &&
+            after.rsi[21]===null && after.ema[21]===null;
+    }""")
+    page.click('#marketTabs button:nth-child(2)')
+    page.locator('#inlinePools button').first.wait_for()
+    assert page.locator('#inlinePools button').count() == 1
+    page.click('#marketTabs button:nth-child(3)')
+    page.locator('#inlineLaunches button').first.wait_for()
+    assert 'LAUNCH' in page.inner_text('#inlineLaunches')
+    page.click('#marketTabs button:first-child')
+    page.click('#switcher button:nth-child(2)')
+    assert '100.0%' in page.inner_text('#analysis')
+    page.click('#monitor')
+    assert page.get_attribute('#events', 'aria-pressed') == 'true'
+    assert 'No crossings' in page.inner_text('#analysis')
+    page.click('#measure')
+    box = page.locator('#chart').bounding_box()
+    page.mouse.move(box['x'] + 10, box['y'] + 12)
+    page.mouse.down()
+    page.mouse.move(box['x'] + box['width'] * .65, box['y'] + 18)
+    page.mouse.up()
+    page.get_by_text('+33.33% · 5 min', exact=True).wait_for()
+    page.click('#crosshair')
+    page.click('#rsi')
+    assert page.get_attribute('#rsi', 'aria-pressed') == 'false'
+    page.click('#rsi')
     page.click('#line')
     assert page.get_attribute('#line', 'aria-pressed') == 'true'
     page.click('#switcher button:last-child')
     assert page.locator('#rows tr').count() == 2
-    for width in [1440, 1280, 1024, 850, 768, 390, 360]:
+    for width in [1440, 1280, 1024, 861, 850, 768, 390, 320, 360]:
         page.set_viewport_size({'width': width, 'height': 850})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
     page.click('#launchpad')
