@@ -2,6 +2,7 @@
 import collections
 import dataclasses
 import hashlib
+import email.utils
 import json
 import math
 from pathlib import Path
@@ -69,18 +70,52 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def download(directory):
-    """Fixed V6 panel. No discovery, credentials, proxy service or mutable remote URLs."""
+def download(directory, discovery=(), resume=None):
+    """Fetch the V6 panel or a frozen discovery sample from a fixed public endpoint."""
     panel = (ROOT / "apps/dashboard/terminal.js").read_text().split("sample?.ids || [", 1)[1].split("];", 1)[0]
     pools = [address(item) for item in re.findall("'([^']+)'", panel)]
-    if not 1 <= len(pools) <= 10 or len(set(pools)) != len(pools):
+    previous = None
+    if resume:
+        if discovery:
+            raise ValueError("Choose discovery or resume")
+        previous = decode(bounded(resume/"manifest.json"))
+        if previous["schema"] != "qf-panel/1" or utc(previous.get("retry_after", 0)) > time.time():
+            raise ValueError("Check snapshot format and provider cooldown")
+        pools = [address(p) for p in previous["pools"]]
+    if discovery:
+        if len(discovery) > 2:
+            raise ValueError("At most two discovery pages")
+        pools = []
+        for path in discovery:
+            entries = decode(bounded(path))["data"]
+            if not isinstance(entries,list) or len(entries) > 20:
+                raise ValueError("Invalid discovery page")
+            for item in entries:
+                addr = address(item["attributes"]["address"])
+                if item["id"] != "solana_" + addr:
+                    raise ValueError("Expected a Solana pool")
+                if addr not in pools:
+                    pools.append(addr)
+    if not 1 <= len(pools) <= 40 or len(set(pools)) != len(pools):
         raise ValueError("Invalid research panel")
     directory.mkdir(parents=True, exist_ok=False)
     opener = urllib.request.build_opener(NoRedirect)
     manifest = {"schema": "qf-panel/1", "started": int(time.time()), "pools": pools, "results": {}}
-    for i, pool in enumerate(pools):
-        if i:
-            time.sleep(3)
+    write_json(directory / "population.json", {"pools":pools, "started":manifest["started"]})
+    attempted = False
+    for pool in pools:
+        old = previous["results"].get(pool,{}) if previous else {}
+        if "digest" in old:
+            data = bounded(resume/(pool+".json"))
+            if hashlib.sha256(data).hexdigest() != old["digest"]:
+                raise ValueError("Previous input changed")
+            with (directory/(pool+".json")).open("xb") as file:
+                file.write(data)
+            manifest["results"][pool] = old
+            continue
+        if attempted:
+            time.sleep(10)
+        attempted = True
         url = ("https://api.geckoterminal.com/api/v2/networks/solana/pools/" + pool +
                "/ohlcv/minute?aggregate=5&limit=1000&currency=usd")
         try:
@@ -98,6 +133,14 @@ def download(directory):
         except (OSError, ValueError, KeyError, TypeError) as error:
             manifest["results"][pool] = {"error": type(error).__name__, "status": getattr(error, "code", None)}
             if getattr(error, "code", None) == 429:
+                retry = error.headers.get("Retry-After", "")
+                until = int(time.time()) + 120
+                try:
+                    deadline = int(time.time()) + int(retry) if retry.isdigit() else int(email.utils.parsedate_to_datetime(retry).timestamp())
+                    until = max(until, deadline)
+                except (ValueError,TypeError,OverflowError):
+                    pass
+                manifest["retry_after"] = until
                 break
     write_json(directory / "manifest.json", manifest)
     return manifest
@@ -114,9 +157,9 @@ def panel(directory, cutoff):
     series, counts = {}, collections.Counter()
     manifest = directory / "manifest.json"
     provenance = decode(bounded(manifest)) if manifest.exists() else None
-    paths = sorted(p for p in directory.glob("*.json") if p.name != "manifest.json")
-    if not 1 <= len(paths) <= 32:
-        raise ValueError("Expected 1 to 32 pool files")
+    paths = sorted(p for p in directory.glob("*.json") if p.name not in ("manifest.json", "population.json"))
+    if not 1 <= len(paths) <= 40:
+        raise ValueError("Expected 1 to 40 pool files")
     if provenance:
         if provenance["schema"] != "qf-panel/1":
             raise ValueError("Unknown panel")
