@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QuantForge synthetic fixed-fill evidence",
+  "$comment": "SPDX-License-Identifier: Apache-2.0",
+  "type":"object",
+  "additionalProperties": false,
+  "required":["schema","engine_version","cost_model","input_sha256","synthetic","currency","scale","initial_minor","asset","quantity_scale","price_scale","cash_minor","fees_minor","open_units","liquidation_minor","exit_blocked","journal"],
+  "properties":{
+    "schema":{"const":"qf-report/1"},
+    "engine_version":{"type":"string","minLength":1,"maxLength":64},
+    "cost_model":{"const":"fixed-fill/1"},
+    "input_sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "synthetic":{"const":true},
+    "currency":{"const":"USD"},
+    "scale":{"const":2},
+    "initial_minor":{"$ref":"#/$defs/amount"},
+    "asset":{"const":"DEMO_A"},
+    "quantity_scale":{"const":0},
+    "price_scale":{"const":3},
+    "cash_minor":{"$ref":"#/$defs/amount"},
+    "fees_minor":{"$ref":"#/$defs/amount"},
+    "open_units":{"$ref":"#/$defs/amount"},
+    "liquidation_minor":{"$ref":"#/$defs/amount"},
+    "exit_blocked":{"type":"boolean"},
+    "journal":{"type":"array","maxItems":10000,"items":{"$ref":"#/$defs/entry"}}
+  },
+  "$defs":{
+    "amount":{"type":"string","pattern":"^(0|[1-9][0-9]{0,38})$"},
+    "id":{"type":"integer","minimum":0,"maximum":9007199254740991},
+    "entry":{
+      "type":"object",
+      "required":["seq","received_ms","type","state","cash_after_minor","units_after","gross_minor","rounding_ticks"],
+      "additionalProperties":false,
+      "properties":{
+        "seq":{"$ref":"#/$defs/id"},
+        "received_ms":{"$ref":"#/$defs/id"},
+        "type":{"enum":["buy_fill","sell_fill","market_unavailable"]},
+        "state":{"type":"string","minLength":1},
+        "price_ticks":{"$ref":"#/$defs/amount"},
+        "units":{"$ref":"#/$defs/amount"},
+        "fee_minor":{"$ref":"#/$defs/amount"},
+        "gross_minor":true,
+        "rounding_ticks":true,
+        "cash_after_minor":{"$ref":"#/$defs/amount"},
+        "units_after":{"$ref":"#/$defs/amount"}
+      },
+      "if":{"properties":{"type":{"const":"market_unavailable"}}},
+      "then":{"maxProperties":8,"properties":{"gross_minor":{"type":"null"},"rounding_ticks":{"type":"null"}}},
+      "else":{"required":["price_ticks","units","fee_minor"],"properties":{"gross_minor":{"$ref":"#/$defs/amount"},"rounding_ticks":{"type":"string","pattern":"^[0-9]$"}}}
+    }
+  }
+}

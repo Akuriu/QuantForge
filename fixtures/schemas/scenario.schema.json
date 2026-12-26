@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QuantForge synthetic fixed fills",
+  "$comment": "SPDX-License-Identifier: Apache-2.0. Also enforce duplicate keys, u128 range, size and chronology in the reader.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema","synthetic","profile","currency","scale","initial_minor","asset","quantity_scale","price_scale","events"],
+  "properties": {
+    "schema": {"const": "qf-scenario/1"},
+    "synthetic": {"const": true},
+    "profile": {"const": "fixed-fill"},
+    "currency": {"const": "USD"},
+    "scale": {"const": 2},
+    "initial_minor": {"$ref": "#/$defs/amount"},
+    "asset": {"const": "DEMO_A"},
+    "quantity_scale": {"const": 0},
+    "price_scale": {"const": 3},
+    "events": {"type": "array", "maxItems": 10000, "items": {"$ref": "#/$defs/event"}}
+  },
+  "$defs": {
+    "amount": {"type":"string","pattern":"^(0|[1-9][0-9]{0,38})$"},
+    "positive": {"type":"string","pattern":"^[1-9][0-9]{0,38}$"},
+    "id": {"type":"integer","minimum":0,"maximum":9007199254740991},
+    "event": {
+      "type":"object",
+      "required":["seq","received_ms","type"],
+      "additionalProperties":false,
+      "properties":{
+        "seq":{"$ref":"#/$defs/id"},
+        "received_ms":{"$ref":"#/$defs/id"},
+        "type":{"enum":["buy_fill","sell_fill","market_unavailable"]},
+        "units":{"$ref":"#/$defs/positive"},
+        "price_ticks":{"$ref":"#/$defs/positive"},
+        "fee_minor":{"$ref":"#/$defs/amount"}
+      },
+      "if":{"properties":{"type":{"const":"market_unavailable"}}},
+      "then":{"maxProperties":3},
+      "else":{"required":["units","price_ticks","fee_minor"]}
+    }
+  }
+}

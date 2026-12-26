@@ -1,0 +1,3 @@
+{"schema":"qf-report/1","engine_version":"0.1.0","cost_model":"fixed-fill/1","input_sha256":"a01069042285c814adf56386685303271792c791ca616836cf1a7c67e863787f","synthetic":true,"currency":"USD","scale":2,"initial_minor":"10000","asset":"DEMO_A","quantity_scale":0,"price_scale":3,"cash_minor":"9899","fees_minor":"1","open_units":"100","liquidation_minor":"9899","exit_blocked":true}
+{"type":"buy_fill","seq":1,"received_ms":1000,"units":"100","price_ticks":"10","fee_minor":"1","state":"filled","gross_minor":"100","rounding_ticks":"0","cash_after_minor":"9899","units_after":"100"}
+{"type":"market_unavailable","seq":2,"received_ms":2000,"state":"exit_blocked","gross_minor":null,"rounding_ticks":null,"cash_after_minor":"9899","units_after":"100"}

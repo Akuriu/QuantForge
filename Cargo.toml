@@ -1,6 +1,22 @@
+[workspace]
+members = ["crates/quantforge-core", "crates/quantforge-wasm"]
+default-members = [".", "crates/quantforge-core", "crates/quantforge-wasm"]
+resolver = "3"
+
 [package]
 name = "quantforge"
 version = "0.1.0"
 edition = "2024"
+license = "Apache-2.0"
 
 [dependencies]
+quantforge-core = { path = "crates/quantforge-core", version = "0.1.0" }
+clap = { version = "4.6", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+ureq = { version = "3.3", default-features = false, features = ["rustls"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+time = { version = "0.3", features = ["parsing"] }
+base64 = "0.22"

@@ -1,0 +1,7 @@
+{"schema":"qf-market/1","synthetic":true,"dataset":"FX-05","seq":1,"received_ms":0,"event":{"type":"start","currency":"USD","scale":2,"initial_minor":"10000","latency_ms":1000,"max_age_ms":30000,"slippage_bps":0,"fee_bps":0,"fixed_minor":"1","model":"full"}}
+{"schema":"qf-market/1","synthetic":true,"dataset":"FX-05","seq":2,"received_ms":1000,"event":{"type":"observation","asset":"A","symbol":"DEMO","quantity_scale":2,"price_scale":3,"price_ticks":"10","depth_atoms":"50000"}}
+{"schema":"qf-market/1","synthetic":true,"dataset":"FX-05","seq":3,"received_ms":1000,"event":{"type":"observation","asset":"B","symbol":"DEMO","quantity_scale":2,"price_scale":3,"price_ticks":"20","depth_atoms":"50000"}}
+{"schema":"qf-market/1","synthetic":true,"dataset":"FX-05","seq":4,"received_ms":1000,"event":{"type":"buy","asset":"A","budget_minor":"101"}}
+{"schema":"qf-market/1","synthetic":true,"dataset":"FX-05","seq":5,"received_ms":1000,"event":{"type":"buy","asset":"B","budget_minor":"101"}}
+{"schema":"qf-market/1","synthetic":true,"dataset":"FX-05","seq":6,"received_ms":2000,"event":{"type":"observation","asset":"A","symbol":"DEMO","quantity_scale":2,"price_scale":3,"price_ticks":"10","depth_atoms":"50000"}}
+{"schema":"qf-market/1","synthetic":true,"dataset":"FX-05","seq":7,"received_ms":2000,"event":{"type":"observation","asset":"B","symbol":"DEMO","quantity_scale":2,"price_scale":3,"price_ticks":"20","depth_atoms":"50000"}}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>QuantForge · Simulation</title>
+<style>/*style*/</style>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1 15 9 2h15l7 13-7 12H9Zm6 0 5 7h9l4-7-4-8h-9Z"/><path fill="#b9a2ff" d="M14 15h6l10 15h-6Z"/></svg>QuantForge</div>
+<nav aria-label="Report"></nav><strong class="badge">SIMULATION</strong>
+</div></header>
+<main class="wrap">
+<div class="title"><h1></h1><div class="controls">
+<select id="strategy" aria-label="Virtual strategy"></select>
+<button id="export"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 1v9M4 6l4 4 4-4M2 10v4h12v-4"/></svg>Export JSON</button>
+</div></div>
+<div id="source"></div>
+<div id="view"></div>
+<footer>QuantForge <span id="version"></span> · Local snapshot · Research only</footer>
+</main>
+<script type="application/json" id="data">DATA_HERE</script>
+<script>/*script*/</script>
+</body></html>

@@ -1,0 +1,12 @@
+# Virtual USD cents. Slippage and proportional fees apply per fill.
+capital_minor = 100000
+budget_minor = 15000
+fixed_minor = 5
+fee_bps = 30
+slippage_bps = 100
+latency_ms = 1000
+seed = 42
+exit = "hold"
+horizon_steps = 10
+max_positions = 4
+max_drawdown_bps = 5000

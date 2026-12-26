@@ -1,0 +1,30 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: |
+          rustup target add wasm32-unknown-unknown
+          cargo fetch --locked
+          cargo fetch --locked --manifest-path examples/consumer/Cargo.toml
+      - run: |
+          sha256sum -c fixtures/SHA256SUMS
+          cargo fmt --all -- --check
+          cargo fmt --manifest-path examples/consumer/Cargo.toml -- --check
+          cargo check --workspace --locked --offline -j 2
+          cargo test --workspace --locked --offline -j 2
+          cargo clippy --workspace --all-targets --locked --offline -j 2 -- -D warnings
+          cargo test --workspace --release --locked --offline -j 2
+          RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked --offline -j 2
+          cargo build --target wasm32-unknown-unknown -p quantforge-wasm --release --locked --offline -j 2
+          cargo run --locked --offline -- demo --offline
+          cargo run --locked --offline --manifest-path examples/consumer/Cargo.toml -j 2
+          node --check apps/dashboard/app.js
+          node --check tests/dashboard.js

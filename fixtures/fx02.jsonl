@@ -1,0 +1,3 @@
+{"schema":"qf-scenario/1","synthetic":true,"profile":"fixed-fill","currency":"USD","scale":2,"initial_minor":"10000","asset":"DEMO_A","quantity_scale":0,"price_scale":3}
+{"seq":1,"received_ms":1000,"type":"buy_fill","units":"100","price_ticks":"10","fee_minor":"1"}
+{"seq":2,"received_ms":2000,"type":"market_unavailable"}
