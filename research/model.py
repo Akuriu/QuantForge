@@ -130,7 +130,7 @@ def study(rows, source):
             if observed:
                 for k,v in values.items():
                     pairs[k].append((r.y,v))
-                per_pool.setdefault(r.key[1],[]).append((r.y,prob))
+                per_pool.setdefault(r.key[0] if source=="synthetic" else r.key[1],[]).append((r.y,prob))
         if len(pairs["prior"]) < 20:
             raise ValueError("Too few resolved evaluation outcomes")
         folds.append(dict(name="holdout" if index == 2 else "walk-"+str(index+1),

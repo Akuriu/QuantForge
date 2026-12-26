@@ -19,6 +19,17 @@ with sync_playwright() as pw:
     page.on("websocket", lambda ws: blocked.append(ws.url))
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto((root / "docs/index.html").as_uri())
+    page.get_by_text("Review the experiment").click()
+    assert "Fictional markets" in page.locator("header").inner_text()
+    assert page.locator("details[open]").count()==1
+    page.get_by_text("First validation", exact=True).click()
+    assert page.locator("details[open]").count()==2
+    assert "High costs" in page.locator("main").inner_text()
+    page.set_viewport_size({"width": 360, "height": 780})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.go_back()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.set_viewport_size({"width": 1440, "height": 900})
     page.get_by_text("Open synthetic demo").click()
     page.locator("#rows tr").first.wait_for()
     assert "Synthetic" in page.locator(".mode").inner_text()

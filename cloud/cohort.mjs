@@ -9,12 +9,13 @@ export class Cohort {
         this.next = state.next || 0;
         this.bucket = state.bucket ?? null;
         this.points = new Map(state.points || []);
+        this.early = state.early || [];
         this.misses = state.misses || 0;
         this.drops = state.drops || 0;
     }
     snapshot() {
         return {pinned:[...this.pinned], next:this.next, bucket:this.bucket,
-            points:[...this.points], misses:this.misses, drops:this.drops};
+            points:[...this.points], early:this.early, misses:this.misses, drops:this.drops};
     }
     prune(t) {
         for(const [mint, start] of this.pinned) {
@@ -36,6 +37,12 @@ export class Cohort {
             this.pinned.delete(mint);
             this.pinned.set(mint, start);
         }
+        // Reuse the same HTTP call for the first two minutes and outcome window.
+        for(const [mint, start] of this.pinned) {
+            const age = t - start;
+            if((age < 120000 || (age >= 680000 && age < 720000)) &&
+                !selected.includes(mint) && selected.length < 30)selected.push(mint);
+        }
         // Rotate the general sample too, even when an ID is already pinned.
         for(const mint of [...targets.keys()]) {
             if(selected.length >= 30)break;
@@ -52,8 +59,9 @@ export class Cohort {
         if(this.bucket !== null && bucket < this.bucket)throw Error('Recorder clock reversal');
         if(this.bucket !== null && this.bucket !== bucket) {
             completed = {schema:'qf-cohort/1', start:this.bucket, end:this.bucket + bucketMs,
-                failedRounds:this.misses, droppedEvents:this.drops, points:[...this.points.values()]};
+                failedRounds:this.misses, droppedEvents:this.drops, early:this.early, points:[...this.points.values()]};
             this.points.clear();
+            this.early = [];
             this.misses = this.drops = 0;
         }
         this.bucket = bucket;
@@ -65,7 +73,13 @@ export class Cohort {
         }
         for(const row of rows) {
             if(!this.pinned.has(row.mint))continue;
-            this.points.set(row.mint,{...row, admitted:this.pinned.get(row.mint),received:t});
+            const point = {...row, admitted:this.pinned.get(row.mint),received:t};
+            this.points.set(row.mint,point);
+            const age = t - point.admitted;
+            if(age >= 0 && (age <= 120000 || (age >= 690000 && age <= 720000))) {
+                if(this.early.length < 256)this.early.push(point);
+                else this.drops++;
+            }
         }
         return completed;
     }

@@ -20,6 +20,7 @@ jobs:
           cargo fmt --manifest-path examples/consumer/Cargo.toml -- --check
           cargo check --workspace --locked --offline -j 2
           cargo test --workspace --locked --offline -j 2
+          cargo test --locked --offline --example paper_model -j 2
           cargo clippy --workspace --all-targets --locked --offline -j 2 -- -D warnings
           cargo test --workspace --release --locked --offline -j 2
           RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked --offline -j 2
@@ -43,3 +44,23 @@ jobs:
           python3 tests/terminal.py
           python3 tests/public_demo.py
           git diff --exit-code -- docs/demo
+
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv .checks/venv
+          . .checks/venv/bin/activate
+          python -m pip install -r research/requirements.txt
+          python -m unittest discover -s tests -p 'test_*.py'
+          python -m research train --source synthetic --out .checks/fit
+          cargo run --locked -j 2 --example paper_model -- .checks/fit/simulation.json > .checks/paper.json
+          python -m research.report .checks/fit/evaluation.json --paper .checks/paper.json --out .checks/lab.html
+          cmp .checks/lab.html docs/demo/lab.html

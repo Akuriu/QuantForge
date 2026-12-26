@@ -44,3 +44,17 @@ test('HTTP date, delay and invalid retry headers',()=>{
     assert.equal(backoff('150',3000),153000);
     assert.equal(backoff('oops',1000),61000);
 });
+test('new pin gets a fast slot, checkpoints retain the early window',()=>{
+    const c=new Cohort();
+    for(let i=0;i<30;i++)c.admit(id(i),120000*i);
+    const t=29*120000;
+    const ids=c.requests(t+10000,new Map());
+    assert.ok(ids.includes(id(29)));
+    assert.equal(new Set(ids).size,ids.length);
+    c.collect(t+10000,[{mint:id(29),priceUsd:'1'}],false,0);
+    const restored=new Cohort(c.snapshot());
+    const batch=restored.collect(t+bucketMs,[],false,0);
+    assert.equal(batch.early.length,1);
+    assert.equal(batch.early[0].received,t+10000);
+    assert.ok(restored.requests(t+700000,new Map()).includes(id(29)));
+});
