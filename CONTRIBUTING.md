@@ -32,7 +32,7 @@ Describe the hypothesis before looking at outcomes. Report losses, exclusions an
 
 ```sh
 python3 scripts/public_demo.py
-node --test tests/feed.test.mjs
+node --test tests/*.test.mjs
 python3 -m pip install playwright
 python3 -m playwright install chromium
 python3 tests/terminal.py
@@ -41,3 +41,7 @@ git diff --exit-code -- docs/demo
 ```
 
 Run browser checks in an isolated environment. The two suites use controlled responses or fictional data and do not require market access. Regenerate the distributable HTML after editing terminal assets. Keep the synthetic adapter separate from the live path.
+
+## Research regression checks
+
+Run the [synthetic workflow](README.md#run-the-synthetic-learning-experiment) in a fresh directory. Compare the generated HTML to `docs/demo/lab.html`. Run `python -m unittest discover -s tests -p 'test_*.py'` and `cargo test --locked --example paper_model -j 2`. Keep historical snapshots, trained parameters and private recorder archives out of Git. Do not mix observational labels with fictional fills.

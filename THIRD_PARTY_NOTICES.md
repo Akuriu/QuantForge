@@ -14,3 +14,7 @@ QuantForge source and original synthetic fixtures use Apache-2.0. Dependencies r
 | [base64](https://crates.io/crates/base64) | Offline embedding of locally generated WASM | MIT or Apache-2.0 |
 
 Before distributing binaries or generated web bundles, review all target-specific dependencies and preserve the applicable license texts and notices. This inventory covers direct dependencies. The Linux build also includes third-party notices such as ISC, Unicode-3.0, BSD-3-Clause, Zlib and CDLA-Permissive-2.0. See the [provider notes](docs/research.md) for independent data terms.
+
+### Optional machine learning tools
+
+The research environment installs [scikit-learn 1.8.0](https://github.com/scikit-learn/scikit-learn/tree/1.8.0) under the BSD 3-Clause License for logistic regression, scaling and gradient boosting. Python packages and their numerical dependencies are installed separately. No third-party historical market data is included in the repository. Review current provider terms before collecting or redistributing observations.

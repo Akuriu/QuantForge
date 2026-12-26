@@ -4,16 +4,20 @@
 
 QuantForge is an experimental toolkit for studying newly launched and established token markets, observing public market activity and evaluating historical hypotheses under explicit fees, latency and liquidity constraints. It combines a browser terminal with a deterministic Rust research engine.
 
-[Terminal guide](docs/terminal.md) · [Research protocol](docs/experiments.md) · [Release candidate](docs/release-v7.md) · [Audit](docs/audit-v7.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Terminal guide](docs/terminal.md) · [Research protocol](docs/experiments.md) · [Model protocol](docs/learning.md) · [V7 audit](docs/audit-v7.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-**V7 release candidate · Apache-2.0 · Read-only market access · Virtual execution only**
+**V12 research preview · Apache-2.0 · Read-only market access · Virtual execution only**
 
 ## Try QuantForge
 
-Clone the V7 branch, then open the demo landing page in a browser. No Rust build, wallet, API key or package manager is needed for either web demonstration.
+[Open the public demo](https://quantforge-v7.ametysa-8506.chatgpt.site/) · [Inspect the synthetic evaluation](https://quantforge-v7.ametysa-8506.chatgpt.site/demo/lab.html)
+
+The V12 preview adds private longitudinal recording, a five-minute dataset builder, two experimental classifiers, chronological evaluation and a Rust simulation driven by synthetic forecasts. The public demo is static. Its live terminal does not run inference or background collection.
+
+Clone the V12 branch, then open the demo landing page in a browser. No Rust build, wallet, API key or package manager is needed for either web demonstration.
 
 ```sh
-git clone --branch cloud/v7 https://github.com/Akuriu/QuantForge.git
+git clone --branch cloud/v12 https://github.com/Akuriu/QuantForge.git
 cd QuantForge
 python3 scripts/public_demo.py
 # Open docs/index.html in your browser.
@@ -36,9 +40,24 @@ Public data providers -> Connected terminal -> local browser watchlist
 Synthetic fixtures -> quantforge-core -> CLI / WASM -> research reports
 ```
 
-The observation and execution paths remain separate. No trained predictive model, real execution engine or verified profitability is claimed.
+The observation and execution paths remain separate. The optional research package fits exploratory models offline. Their performance on future markets is unknown. All order simulation uses fictional inputs.
 
 See the [complete terminal guide](docs/terminal.md) for all V6 controls, provider sources, refresh intervals and limitations.
+
+## Run the synthetic learning experiment
+
+Use Python 3.12 with a virtual environment and stable Rust. This path does not use a wallet or retrieve market data. The first dependency installation and Cargo build require package access.
+
+```sh
+python3 -m venv .checks/venv
+. .checks/venv/bin/activate
+python -m pip install -r research/requirements.txt
+python -m research train --source synthetic --out reports/demo-fit
+cargo run --locked -j 2 --example paper_model -- reports/demo-fit/simulation.json > reports/demo-fit/paper.json
+python -m research.report reports/demo-fit/evaluation.json --paper reports/demo-fit/paper.json --out reports/demo-fit/report.html
+```
+
+Open the local report. Use a fresh directory for a new run. For Fish, use `source .checks/venv/bin/activate.fish`. See [model protocol and limitations](docs/learning.md) for read-only historical snapshots, training and private recorder exports.
 
 ## Quickstart
 
@@ -92,7 +111,7 @@ cargo run -- dashboard --with-scan
 
 Only `scan` without `--offline` requests provider data. Review the [provider selection and terms](docs/research.md) first. Use `scan --mint ADDRESS` or `scan --watchlist PATH` for up to ten public base mints, one per line. Use `inspect ADDRESS` to view saved history. Never use private key material as input. A latest-profile sample is selective and can include non-memecoins. Pool creation, mint creation and discovery have different meanings. An absent observation cannot establish disappearance.
 
-The scanner page requires a successful saved batch and explicit `--with-scan`. It is a static snapshot. Keep reports containing provider data private. Missing executable depth prevents attaching real quotes to the synthetic execution engine. No model is trained or calibrated.
+The scanner page requires a successful saved batch and explicit `--with-scan`. It is a static snapshot. Keep reports containing provider data private. Missing executable depth prevents attaching real quotes to the synthetic execution engine. This Rust scanner does not train a model. The Python experiments use a separate input path.
 
 ## Develop
 

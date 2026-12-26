@@ -1,5 +1,15 @@
 # Changes
 
+## V8–V12 research preview (unreleased)
+
+- V8 adds a bounded recorder cohort, restart checkpoints and an authenticated history export.
+- V9 validates closed observations and creates lagged features with explicit exclusions.
+- V10 fits standardized logistic regression and histogram gradient boosting with chronological splits.
+- V11 adds snapshot recovery, observational scoring and a second non-overlapping evaluation.
+- V12 feeds fictional forecasts to the Rust ledger and adds a static experiment report and early-launch coverage diagnostics.
+
+The deployable recorder is optional. No private service, real trading, model promotion or release tag is implied.
+
 ## V7 release candidate (unreleased)
 
 - Added a reproducible static demo landing page and a network-isolated synthetic terminal.

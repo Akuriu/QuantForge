@@ -6,4 +6,7 @@
 4. Extend paper replay only after real depth and failure evidence is available. Add backup, restore, retention policies and interruption tests for long-running collection.
 5. Review the clean-checkout workflow, browser accessibility, licensing and release reproducibility. Keep publication separate from verification.
 
-6. Publish and verify the V7 static demo, obtain independent usability feedback and resolve reproducible defects before tagging a release.
+6. Review the published static demo, obtain independent usability feedback and resolve reproducible defects before tagging a release.
+
+7. Deploy the private recorder with explicit operator authorization, monitor continuity and provider costs, and export the longitudinal cohort periodically.
+8. Complete a separate prospective replication of the frozen classifier on new data. Treat the two-minute launch cohort as a different experiment. Document the proportion with missing prices before deciding whether to train that model.

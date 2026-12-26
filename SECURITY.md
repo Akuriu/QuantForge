@@ -9,3 +9,5 @@ The checksums detect accidental changes. They cannot authenticate untrusted inpu
 For sensitive findings use the repository's private vulnerability reporting channel if enabled. If unavailable, request a private contact in a minimal issue without disclosing details. Include a version and synthetic reproducer privately. Avoid credentials, wallet information, production data and identifying logs.
 
 The optional cloud recorder is a distinct, private deployment. Do not expose its stored observations, administrative routes or secrets through the public demo.
+
+Research inputs may identify a private watchlist. Store them under the ignored `.quantforge/`, `datasets/` or `reports/` directories. Only use the private sync command with your own verified workers.dev hostname and an interactive terminal. Do not share a password in an issue, a URL or a notebook. Input hashes identify exact snapshots without authenticating their provenance. The portable linear model is JSON data. Do not load downloaded Python pickle files. The public research report is generated from fictional observations only.
