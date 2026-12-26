@@ -38,7 +38,8 @@ jobs:
       - run: |
           python3 -m pip install playwright==1.62.0
           python3 -m playwright install --with-deps chromium
-          node --test tests/feed.test.mjs
+          node --test tests/*.test.mjs
+          node --check cloud/worker.mjs
           python3 tests/terminal.py
           python3 tests/public_demo.py
           git diff --exit-code -- docs/demo

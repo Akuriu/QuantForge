@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import '../apps/dashboard/launches.js';
+import { Cohort, backoff } from './cohort.mjs';
 import { samples, normalizePools } from './samples.mjs';
 
 const launch=globalThis.QFLaunches;
@@ -18,7 +19,7 @@ export default {
         if(supplied.length!==expected.length || !crypto.subtle.timingSafeEqual(supplied,expected))
             return new Response('Private terminal',{status:401,headers:{...noCache,'WWW-Authenticate':'Basic realm="QuantForge"'}});
         const url=new URL(req.url);
-        if(['/events','/health','/archive'].includes(url.pathname)) {
+        if(['/events','/health','/archive','/history'].includes(url.pathname)) {
             if(req.headers.has('Origin') && req.headers.get('Origin')!==url.origin)
                 return new Response(null,{status:403});
             return feed(env).fetch(url.href);
@@ -46,14 +47,21 @@ export class SolanaFeed extends DurableObject {
         super(ctx,env);
         this.db=ctx.storage.sql;
         this.db.exec(sqlSchema);
+        this.db.exec('CREATE TABLE IF NOT EXISTS history (t INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
+        this.db.exec('CREATE TABLE IF NOT EXISTS checkpoint (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
+        const savedState=this.db.exec('SELECT payload FROM checkpoint WHERE id=1').toArray()[0];
+        const state=savedState?JSON.parse(savedState.payload):{};
+        this.cohort=new Cohort(state.cohort);
+        this.lastWindow=state.lastWindow??null;
+        this.totalDropped=state.totalDropped||0;
         this.socket=null;
         this.viewers=new Set();
         this.buffer=[];
         this.seen=new Set();
         this.latest=[];
-        this.targets=new Map();
+        this.targets=new Map(state.targets||[]);
         this.dropped=0;
-        this.retry=0;this.failures=0;this.nextDex=0;this.nextPools=0;
+        this.retry=0;this.failures=0;this.nextDex=state.nextDex||0;this.nextPools=state.nextPools||0;
         this.last=0;this.opened=0;
         this.state='starting';this.error='';
         this.dexState=this.poolState='pending';
@@ -61,8 +69,8 @@ export class SolanaFeed extends DurableObject {
         this.saved=prev[0]?.t||null;
         for(const batch of prev.reverse()) {
             const data=JSON.parse(batch.payload);
-            for(const e of data.events)this.remember(e);
-            for(const p of data.pools)this.target(p.mint);
+            for(const e of data.events){this.remember(e,true);if(!savedState)this.target(e.mint);}
+            if(!savedState)for(const p of data.pools)this.target(p.mint);
         }
     }
     target(mint) {
@@ -70,14 +78,15 @@ export class SolanaFeed extends DurableObject {
         if(!this.targets.has(mint))this.targets.set(mint,Date.now());
         if(this.targets.size>300)this.targets.delete(this.targets.keys().next().value);
     }
-    remember(event) {
+    remember(event,restored=false) {
         const key=launch.key(event);
         if(this.seen.has(key))return false;
         this.seen.add(key);
         if(this.seen.size>2048)this.seen.delete(this.seen.values().next().value);
         this.latest.unshift(event);
         if(this.latest.length>100)this.latest.pop();
-        this.target(event.mint);
+        if(!restored)this.target(event.mint);
+        if(!restored && event.kind==='create')this.cohort.admit(event.mint,event.received);
         return true;
     }
     send(data) {
@@ -91,6 +100,7 @@ export class SolanaFeed extends DurableObject {
     }
     health() {
         return {state:this.state,streamError:this.error,lastEvent:this.last||null,saved:this.saved,
+            pinned:this.cohort.pinned.size,lastWindow:this.lastWindow,totalDropped:this.totalDropped,
             pending:this.buffer.length,droppedSinceFlush:this.dropped,tracked:this.targets.size,
             dex:this.dexState,pools:this.poolState,retry:this.retry||null,now:Date.now()};
     }
@@ -130,7 +140,7 @@ export class SolanaFeed extends DurableObject {
         if(!res.ok){
             const error=Error('HTTP '+res.status);
             const retry=res.headers.get('Retry-After');
-            error.until=Math.max(Date.now()+60000,Date.now()+1000*Number(retry)||Date.parse(retry)||0);
+            error.until=backoff(retry,Date.now());
             throw error;
         }
         const reader=res.body.getReader(),decoder=new TextDecoder();
@@ -154,10 +164,9 @@ export class SolanaFeed extends DurableObject {
         } catch(e){this.poolState=e.until?e.message:'unavailable';this.nextPools=e.until||now+60000;return [];}
     }
     async quotes(now) {
-        if(now<this.nextDex || !this.targets.size)return [];
-        // Round-robin across recent mints. Do not select by return or popularity.
-        const mints=[...this.targets.keys()].slice(0,30);
-        for(const m of mints){const t=this.targets.get(m);this.targets.delete(m);this.targets.set(m,t);}
+        if(now<this.nextDex)return [];
+        const mints=this.cohort.requests(now,this.targets);
+        if(!mints.length)return [];
         try {
             const data=await this.read('https://api.dexscreener.com/tokens/v1/solana/'+mints.join(','));
             const rows=samples(data,mints);this.dexState='ok';return rows;
@@ -170,6 +179,16 @@ export class SolanaFeed extends DurableObject {
         const now=Date.now();
         const [pools,quotes]=await Promise.all([this.pools(now),this.quotes(now)]);
         const t=Date.now();
+        const completed=this.cohort.collect(t,quotes,this.dexState!=='ok',this.dropped);
+        this.totalDropped+=this.dropped;
+        if(completed) {
+            this.db.exec('INSERT INTO history(t,payload) VALUES(?,?)',completed.end,JSON.stringify(completed));
+            this.db.exec('DELETE FROM history WHERE t<?',t-14*86400_000);
+            this.lastWindow=completed.end;
+        }
+        const state={cohort:this.cohort.snapshot(),targets:[...this.targets],lastWindow:this.lastWindow,
+            nextDex:this.nextDex,nextPools:this.nextPools,totalDropped:this.totalDropped};
+        this.db.exec('INSERT OR REPLACE INTO checkpoint(id,payload) VALUES(1,?)',JSON.stringify(state));
         const payload=JSON.stringify({events:this.buffer,pools,quotes,dropped:this.dropped,health:this.health()});
         this.db.exec('INSERT INTO batches(t,payload) VALUES(?,?)',t,payload);
         this.db.exec('DELETE FROM batches WHERE t IN (SELECT t FROM batches WHERE t < ? ORDER BY t LIMIT 100)',t-keepMs);
@@ -179,6 +198,14 @@ export class SolanaFeed extends DurableObject {
     async fetch(req) {
         const url=new URL(req.url);
         if(!enabled(this.env))return new Response(null,{status:503});
+        if(url.pathname==='/history') {
+            const cursor=url.searchParams.get('after')??'0';
+            if(!/^\d+$/.test(cursor)||!Number.isSafeInteger(Number(cursor)))return new Response('Invalid cursor',{status:400});
+            const rows=this.db.exec('SELECT t,payload FROM history WHERE t>? ORDER BY t LIMIT 60',Number(cursor)).toArray();
+            return new Response(rows.map(r=>r.payload+'\n').join(''),{headers:{...noCache,
+                'Content-Type':'application/x-ndjson','Content-Disposition':'attachment; filename="cohort.ndjson"',
+                'X-Next-Cursor':String(rows.at(-1)?.t??cursor)}});
+        }
         if(url.pathname==='/archive') {
             const after=Number(url.searchParams.get('after')||0);
             if(!Number.isSafeInteger(after)||after<0)return new Response('Invalid cursor',{status:400});
