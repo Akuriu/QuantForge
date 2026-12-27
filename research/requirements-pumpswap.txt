@@ -1,0 +1,3 @@
+-r requirements.txt
+# Optional, bounded reading of the two pinned Parquet tables.
+pyarrow==25.0.1

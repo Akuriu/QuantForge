@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<title>QuantForge 19 · Rejeu historique</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e5edf9;background:#080e15;font:14px/1.5 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;--line:#24303f;--muted:#99abc3;--green:#62e1c4;--red:#ff92a7;--lav:#b19afb}
+main,header{width:min(1160px,94%);margin:auto}header,.row,.inline,.buttons,.legend,.value,.axis{display:flex;align-items:center;gap:12px}
+.row,.axis,header,.value{justify-content:space-between}header,.row,.buttons,.legend{flex-wrap:wrap}
+header{height:68px;border-bottom:1px solid var(--line);font-size:19px;letter-spacing:-.7px;font-weight:650}
+header b{font:500 12px ui-monospace,monospace;color:#aec1d8;letter-spacing:0;border-left:1px solid #344352;padding-left:13px}
+.badge,small,.cap{font:600 11px/1.5 ui-monospace,monospace;letter-spacing:1.2px;text-transform:uppercase}
+.badge{color:var(--green);background:#102824;border:1px solid #225248;padding:4px 10px;border-radius:20px;letter-spacing:.6px}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3vw,34px);line-height:1.2;letter-spacing:-1px;margin:4px 0 6px}
+h2{font-size:17px;letter-spacing:-.35px}p,.muted,small{color:var(--muted)}p{max-width:85ch}
+a,.up{color:var(--green)}.down{color:var(--red)}.violet{color:var(--lav)}.intro{margin:22px 0 18px}.cap{color:var(--green)}
+section{margin:14px 0}.box,.stats{padding:18px 20px;background:#101823;border:1px solid var(--line);border-radius:14px}
+button,select{font:600 13px/1.35 system-ui;color:#dfeafa;padding:10px 13px;background:#172333;border:1px solid #314156;border-radius:8px;cursor:pointer;min-height:40px}
+button:hover,select:hover{border-color:var(--green)}:focus-visible{outline:2px solid #f4d296;outline-offset:2px}
+.primary{color:#09221e;background:var(--green);border-color:#6bf7d9;min-width:120px}.buttons{gap:7px}.buttons button,.buttons select{white-space:nowrap}
+.clock{font:600 25px/1.2 ui-monospace,monospace;letter-spacing:-1px}.meta{font-size:12px;color:#a6bad2}.axis{font-size:12px;color:var(--muted)}
+#phase{color:var(--green)}#seek{width:100%;margin:16px 0 4px;accent-color:var(--green);cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stats>div{border-right:1px solid var(--line);padding-left:12px}.stats>div:first-child{padding:0}.stats>div:last-child{border:0}
+.stats strong{display:block;font-size:30px;letter-spacing:-1px;margin:2px 0}.stats p{font-size:12px}
+.pair{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:14px}.pair .box{min-width:0}
+.segment{background:#09111a;padding:3px;border-radius:9px;display:flex;gap:3px}.segment button{border:0;background:transparent;color:var(--muted);font-size:12px;min-height:31px;padding:7px 10px}
+.segment [aria-pressed=true]{background:#253548;color:#ecf2fe}.legend{font-size:12px;margin:13px 0 4px;color:#becfe5}
+.dot{display:inline-block;vertical-align:middle;width:15px;height:3px;border-radius:5px;margin-right:6px;background:var(--green)}.dot.purple{background:var(--lav)}
+canvas{height:230px;width:100%;display:block}#chartnote{font-size:12px;border-top:1px solid var(--line);padding-top:10px;line-height:1.65}
+.value{font-size:13px;padding:11px 0;border-bottom:1px solid var(--line);color:#abbbce}.value b{color:#e3edf8;white-space:nowrap}
+#fits{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 10px}
+.fit{background:#172536;border-radius:6px;text-align:center;padding:8px 0;color:#b9c9dd;font:12px ui-monospace,monospace}.fit b{display:block;padding-top:5px;color:#ebf3ff}
+.fit:last-child{background:#103730;color:var(--green)}.tight{font-size:13px}.note{border-left:3px solid #f1bd76;padding-left:13px;margin:19px 0;color:#c5cfdd}
+details{margin-top:16px}summary{cursor:pointer;color:var(--green);font-weight:600}details p{margin:12px 0}footer{color:var(--muted);padding:16px 0 32px;font-size:12px}
+@media(max-width:850px){.pair{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr;gap:16px 10px}.stats>div,.stats>div:first-child{border:0;padding:0}.buttons{width:100%}.intro .inline{width:100%}#market{width:100%}}
+@media(max-width:580px){header{height:57px;font-size:16px}header b{display:none}.badge{font-size:9px}.box,.stats{padding:14px}.intro{margin:18px 0}.buttons{display:grid;grid-template-columns:1fr 1fr}.buttons>*{padding:9px 5px;width:100%}
+.stats strong{font-size:25px}small,.cap{font-size:10px}.clock{font-size:23px}.axis{font-size:10px;gap:4px}.meta{font-size:11px}.row{gap:10px}
+canvas{height:195px}.primary{min-width:0}.intro p{font-size:13px}.box .row h2{font-size:16px}.box .row .segment button{font-size:11px}.axis{flex-wrap:wrap}#eta{order:3;flex:0 0 100%;text-align:center;margin-top:3px;font-size:12px;color:#c0cfdf}}
+</style></head>
+<body>
+<header><div class="inline"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M22 26H9L3 16 9 6h13l6 10-6 10" fill="none" stroke="#62e1c4" stroke-width="4"/><path d="M15 16L28 29" stroke="#b19afb" stroke-width="4"/></svg>QuantForge <b>V19 &nbsp; / &nbsp; SOLANA</b></div><div class="badge">Simulation · hors ligne</div></header>
+<main>
+<section class="intro row"><div><div class="cap">Laboratoire de stratégies</div><h1>Rejeu et apprentissage</h1><p>Le bot apprend au fil du marché. Compare-le à sa copie restée au premier entraînement.</p></div>
+<div class="inline"><select id="market" aria-label="Historique"><option value="october">15 octobre 2026 · Transactions</option><option value="summer">9 juin – 14 juillet 2026 · Relevés</option></select></div></section>
+<section class="box">
+<div class="row"><div><div class="clock" id="clock"></div><div class="meta"><span id="phase"></span> · <span id="date"></span> UTC</div></div>
+<div class="buttons"><button class="primary" id="play">▶︎ Rejouer</button>
+<select id="speed" aria-label="Vitesse de lecture">
+<option value="1">×1 · réel</option><option value="2" selected>×2</option><option value="10">×10</option><option value="60">×60</option><option value="600">×600</option><option value="3600">×3 600</option><option value="86400">×86 400</option><option value="604800">×604 800</option>
+</select>
+<button id="step">Prochain modèle</button><button id="max">Tout calculer</button></div></div>
+<input type="range" min="0" max="86400" step="1" value="86400" id="seek" aria-label="Choisir le moment du rejeu">
+<div class="axis"><span id="from"></span><span id="eta"></span><span id="to"></span></div>
+</section>
+<section class="stats">
+<div><small>Modèle adaptatif</small><strong id="gain"></strong><p id="amount"></p></div>
+<div><small>Modèle fixe</small><strong class="violet" id="base"></strong><p id="baseline"></p></div>
+<div><small>Entraînements</small><strong id="rounds"></strong><p id="learned"></p></div>
+<div><small>Positions clôturées</small><strong id="positions"></strong><p id="wins"></p></div>
+</section>
+<section class="pair">
+<div class="box">
+<div class="row"><h2>Résultat cumulé</h2><div class="segment"><button data-cost="0" aria-pressed="true">Frais standards</button><button data-cost="1" aria-pressed="false">Coûts renforcés</button></div></div>
+<div class="legend"><span><i class="dot"></i>Adaptatif</span><span><i class="dot purple"></i>Fixe</span><span id="unit"></span></div>
+<canvas id="chart" role="img" aria-label="Comparaison des résultats cumulés des deux modèles, en pourcentage du capital de départ"></canvas>
+<p id="chartnote"></p>
+</div>
+<div class="box">
+<h2>Journal du modèle</h2>
+<div class="value">Dernier ajustement <b id="last"></b></div>
+<div class="value">Prochain ajustement <b id="next"></b></div>
+<div class="value">Résultats disponibles <b id="ready"></b></div>
+<div class="value">Positions bloquées <b id="blocked"></b></div>
+<div class="value">Sans le meilleur gain <b id="trim"></b></div>
+<div id="fits"></div><p class="meta">Les quatre derniers ajustements indiquent la date ou l’heure UTC et le nombre d’exemples appris.</p>
+</div>
+</section>
+<section class="box tight">
+<div class="row"><h2>Comment lire ce rejeu</h2><button id="export">Exporter le modèle et le journal</button></div>
+<p class="note" id="caution"></p>
+<p id="setup"></p>
+<details><summary>Hypothèses et limites</summary>
+<p>À l’ouverture, la journée ou la période est déjà calculée. Rejouer repart du premier entraînement. À ×3 600, une seconde de lecture représente une heure du marché. Le rejeu se met en pause si la page passe en arrière-plan. Pour assister à la collecte des exemples initiaux, fais glisser la barre jusqu’au début. À ×2, une seconde de lecture représente deux secondes du marché historique. « Tout calculer » passe directement à la fin en traitant chaque événement.</p>
+<p>Les caractéristiques et les scénarios d’exécution sont préparés à partir des archives. Le navigateur réestime les coefficients du modèle sur les données dont le résultat est arrivé à maturité, même quand aucune position n’avait été ouverte. Une entrée simulée non exécutée ne fournit aucun exemple. Chaque décision est prise avant de découvrir son propre résultat.</p>
+<p>Chaque position réserve 1 % du capital initial, avec trois places disponibles. Une position bloquée garde sa place et sa valeur de récupération estimée est nulle. Les résultats en attente restent hors du graphique jusqu’à leur résolution. Les soldes affichés sont estimés. Le retrait du meilleur gain ne recalcule pas les décisions suivantes.</p>
+<p>Les périodes ont déjà été analysées dans les versions précédentes. Les chiffres mesurent un rejeu historique, sans validation indépendante future. Il n’y a ni ordres réels, ni compte connecté, ni exécution lorsque la page est fermée.</p>
+</details></section>
+<footer>Données historiques filtrées, agrégées et transformées · <a href="https://huggingface.co/datasets/pumpdatafun/pump-fun-trades-sample">pumpdata.fun, Pump.fun historical trades dataset</a> · <a href="https://huggingface.co/datasets/Slinky21/Pumpfun_Memecoin_Corpus">Slink Dev, PumpFun Launch Corpus</a> · 2026 · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>
+</main>
+<script>
+'use strict';
+/*ENGINE*/
+const tapes=/*INPUT*/null;
+const el=id=>document.getElementById(id);
+const show=(id,x)=>{el(id).textContent=x;};
+let tape,sim,oct,cost=0,running=false,anchor=0,startTime=0,lastPaint=0;
+const two=v=>String(v).padStart(2,'0');
+const date=t=>new Date(t*1000);
+const short=t=>oct ? (t===tape.end?'24:00':date(t).toISOString().slice(11,16)) : two(date(t).getUTCDate())+'/'+two(date(t).getUTCMonth()+1);
+const when=t=>date(t).toLocaleDateString('fr-FR',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
+const digits=(n,k=2)=>n.toLocaleString('fr-FR',{minimumFractionDigits:k,maximumFractionDigits:k});
+const percent=n=>(n>0?'+':'')+digits(n*100/tape.capital)+' %';
+const balance=n=>oct?digits(n/1e9,5)+' SOL':digits(n/100)+' $';
+function draw(a,b){
+    const cv=el('chart'), w=cv.clientWidth, h=cv.clientHeight, d=Math.min(2,window.devicePixelRatio||1);
+    cv.width=Math.round(w*d);cv.height=Math.round(h*d);
+    const ctx=cv.getContext('2d');ctx.scale(d,d);
+    const left=48, right=w-10, top=19, bottom=h-29;
+    const values=[...a,...b].map(r=>r[1]*100/tape.capital);
+    const low=Math.min(-1,Math.floor(Math.min(...values))),high=Math.max(1,Math.ceil(Math.max(...values)));
+    const x=t=>left+(right-left)*(t-tape.live)/(tape.end-tape.live);
+    const y=n=>top+(bottom-top)*(high-n)/(high-low);
+    const line=(x1,y1,x2,y2,c)=>{ctx.beginPath();ctx.strokeStyle=c;ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
+    ctx.font='11px system-ui';ctx.textAlign='right';ctx.fillStyle='#98a9be';
+    const ticks=new Set([low,high,0,Math.round((high+low)/2)]);
+    for(const n of ticks){
+        line(left,y(n),right,y(n),n?'#263343':'#47576b');
+        ctx.fillText(n+' %',left-6,y(n)+4);
+    }
+    const parts=w<440?3:4;
+    for(let i=0;i<=parts;i++){
+        const t=tape.live+(tape.end-tape.live)*i/parts;
+        ctx.textAlign=i===0?'left':i===parts?'right':'center';
+        ctx.fillText(i===parts&&oct?'24:00':short(t),x(t),h-7);
+    }
+    if(sim.time<tape.live){
+        ctx.textAlign='center';ctx.fillStyle='#cee1f7';
+        ctx.fillText('Premier modèle à '+short(tape.live), (left+right)/2, y(0)-15);
+        return;
+    }
+    const head=x(sim.time);
+    line(head,top,head,bottom,'#677f99');
+    for(const [series,color] of [[b,'#b19afb'],[a,'#62e1c4']]){
+        ctx.lineWidth=1.8;ctx.strokeStyle=color;ctx.beginPath();
+        let previo=y(0);ctx.moveTo(left,previo);
+        for(const [t,value] of series){
+            ctx.lineTo(x(t),previo);previo=y(value*100/tape.capital);ctx.lineTo(x(t),previo);
+        }
+        ctx.lineTo(head,previo);ctx.stroke();ctx.beginPath();ctx.arc(head,previo,3,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+    }
+}
+function render(){
+    const book=sim.books[cost],a=book.adaptive,b=book.fixed,t=sim.time,done=t===tape.end;
+    const start=done?tape.live:t;
+    const remaining=Math.ceil((tape.end-start)/Number(el('speed').value));
+    const duration=[[86400,'j'],[3600,'h'],[60,'min'],[1,'s']].map(([unit,label],i)=>{
+        const value=Math.floor(remaining/unit) % [Infinity,24,60,60][i];
+        return value?value+' '+label:'';
+    }).filter(Boolean).join(' ');
+    show('clock',oct&&done?'24:00:00':date(t).toISOString().slice(11,19));
+    show('date',when(oct&&done?t-1:t));show('phase',done?'Rejeu terminé':!sim.model?'Préparation':running?'Lecture':'En pause');
+    show('play',running?'Ⅱ  Pause':done?'▶︎  Rejouer':'▶︎  Lecture');
+    show('eta',done?'Durée du rejeu · '+duration:'Temps restant · '+duration);
+    show('from',oct?'00:00 · 15 oct.':'9 juin');show('to',oct?'24:00 · 15 oct.':'14 juillet');
+    el('seek').value=t-tape.start;
+    el('seek').setAttribute('aria-valuetext',when(t)+' '+date(t).toISOString().slice(11,19));
+    show('gain',percent(a.net));el('gain').className=a.net<0?'down':'up';
+    show('base',percent(b.net));show('amount',balance(tape.capital+a.net));
+    show('baseline',balance(tape.capital+b.net));show('rounds',sim.training.length);
+    show('learned',sim.model?sim.model.n+' exemples au dernier calcul':'Collecte des exemples');
+    show('positions',a.closed);show('wins',a.wins+' gagnantes · '+a.pending.size+' en attente');
+    show('last',sim.model?short(sim.model.at):'—');show('next',sim.nextFit>tape.end?'—':short(sim.nextFit));
+    show('ready',sim.examples.length);show('blocked',a.blocked);show('trim',a.best>0?percent(a.net-a.best):'—');
+    show('unit','Départ · '+(oct?'1 SOL fictif':'1 000 $ fictifs'));
+    el('fits').replaceChildren();
+    for(const p of sim.training.slice(-4)){
+        const item=document.createElement('div'),num=document.createElement('b');
+        item.className='fit';item.textContent=short(p.at);num.textContent=p.n;
+        item.append(num);el('fits').append(item);
+    }
+    show('chartnote',oct?
+        'Modèle réentraîné toutes les 30 min après 08:00 UTC. '+(cost?'Retard de 8 s et glissement de 1,5 % par côté.':'Retard de 2 s et glissement de 0,3 % par côté.')+' Frais du pool et coût fixe inclus.':
+        'Réentraînement quotidien dès le 1ᵉʳ juillet si de nouveaux résultats sont disponibles. Coût par côté de '+(cost?'2 %.':'0,5 %.'));
+    show('caution',a.blocked>=3?'Les trois places sont bloquées. Le modèle continue d’apprendre sur les marchés observés, mais aucune position supplémentaire ne peut être simulée.':
+        'Ces historiques ont déjà servi au choix des stratégies. Pour mesurer la fragilité des gains, compare les deux périodes, active les coûts renforcés et vérifie le résultat sans le meilleur gain.');
+    show('setup',oct?'Le modèle examine les 30 premières secondes après la migration. Il associe un classement statistique à des filtres sur les adresses. Une sortie est simulée 120 secondes après la décision, avec un délai supplémentaire.':
+        'Ce deuxième modèle utilise les relevés de prix et de liquidité disponibles trois minutes après migration. La sortie est prévue dix minutes après la décision. Les périodes sans relevés ne sont pas reconstituées.');
+    draw(a.history,b.history);
+}
+function advance(t){sim.advance(Math.min(tape.end,Math.floor(t)));if(sim.time===tape.end)running=false;render();}
+function frame(now){
+    if(!running)return;
+    if(now-lastPaint>=70){lastPaint=now;advance(startTime+(now-anchor)/1000*Number(el('speed').value));}
+    if(running)handle=requestAnimationFrame(frame);
+}
+function stop(){running=false;cancelAnimationFrame(handle);}
+let handle=0;
+function run(){
+    running=true;startTime=sim.time;anchor=performance.now();lastPaint=anchor;render();
+    handle=requestAnimationFrame(frame);
+}
+function change(){
+    stop();tape=tapes[el('market').value];oct=tape.key==='october';sim=new Replay(tape);
+    el('seek').max=tape.end-tape.start;advance(tape.end);
+}
+el('market').onchange=change;
+el('play').onclick=()=>{
+    if(running){stop();render();return;}
+    if(sim.time===tape.end)sim.advance(tape.live);
+    run();
+};
+el('step').onclick=()=>{
+    stop();
+    if(sim.time===tape.end)advance(tape.live);
+    else {
+        const n=sim.training.length;
+        while(sim.time<tape.end && n===sim.training.length)sim.advance(Math.min(tape.end,sim.nextFit));
+        render();
+    }
+};
+el('max').onclick=()=>{stop();advance(tape.end);};
+el('speed').onchange=()=>{if(running){stop();run();}else render();};
+el('seek').oninput=()=>{stop();advance(tape.start+Number(el('seek').value));};
+for(const btn of document.querySelectorAll('[data-cost]'))btn.onclick=()=>{
+    cost=Number(btn.dataset.cost);
+    for(const b of document.querySelectorAll('[data-cost]'))b.setAttribute('aria-pressed',String(b===btn));
+    render();
+};
+el('export').onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(sim.export())],{type:'application/json'}));
+    a.download='QuantForge-19-'+tape.key+'-'+sim.time+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();render();}});
+window.addEventListener('resize',render);
+change();
+</script></body></html>

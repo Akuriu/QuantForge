@@ -1,0 +1,9 @@
+{
+  "data/pumpdata-2026-10-15-00000-of-00004.parquet": "db6ceb6e8de90088ea7b467a41498eba90004b680b8388c1e3d2e53cf8d1f0f5",
+  "data/pumpdata-2026-10-15-00001-of-00004.parquet": "184c3aaa00f84152dd8aa2737fde731e6dc7b7ae31d7003eb5992c0666c3443d",
+  "data/pumpdata-2026-10-15-00002-of-00004.parquet": "d379b136ea268e6be704ac489da9a30a60abecea2ec2d791deefc83f5f503e2c",
+  "data/pumpdata-2026-10-15-00003-of-00004.parquet": "72415200d146b7b0040097f9924c319d56ce80ce405c5266d4d64c25e5eb1052",
+  "events/pumpdata-2026-10-15-events.parquet": "27f19046876078f30d40d37fd999c3f75b7ad7206263f32146a2bccc24b486fb",
+  "launches/pumpdata-2026-10-15-launches.parquet": "04a6f8ace521b583293f681a04b4668511d71d5f8223770c957d27cf9d1c3b5c",
+  "trade_detail/pumpdata-2026-10-15-trade-detail.parquet": "fcbaadca2a9fd5089d66ff91f169abef383f80572f3e49ed928a548e009cb0ca"
+}

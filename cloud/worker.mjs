@@ -1,3 +1,5 @@
+import { Shadow } from './forward.mjs';
+import { collect } from './attention.mjs';
 import { DurableObject } from 'cloudflare:workers';
 import '../apps/dashboard/launches.js';
 import { Cohort, backoff } from './cohort.mjs';
@@ -19,7 +21,7 @@ export default {
         if(supplied.length!==expected.length || !crypto.subtle.timingSafeEqual(supplied,expected))
             return new Response('Private terminal',{status:401,headers:{...noCache,'WWW-Authenticate':'Basic realm="QuantForge"'}});
         const url=new URL(req.url);
-        if(['/events','/health','/archive','/history'].includes(url.pathname)) {
+        if(['/events','/health','/archive','/history','/shadow','/attention'].includes(url.pathname)) {
             if(req.headers.has('Origin') && req.headers.get('Origin')!==url.origin)
                 return new Response(null,{status:403});
             return feed(env).fetch(url.href);
@@ -52,6 +54,10 @@ export class SolanaFeed extends DurableObject {
         const savedState=this.db.exec('SELECT payload FROM checkpoint WHERE id=1').toArray()[0];
         const state=savedState?JSON.parse(savedState.payload):{};
         this.cohort=new Cohort(state.cohort);
+        this.shadow=new Shadow(state.shadow);
+        this.attention=state.attention??null;
+        this.nextAttention=state.nextAttention??0;
+        this.db.exec('CREATE TABLE IF NOT EXISTS shadow (t INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
         this.lastWindow=state.lastWindow??null;
         this.totalDropped=state.totalDropped||0;
         this.socket=null;
@@ -86,6 +92,7 @@ export class SolanaFeed extends DurableObject {
         this.latest.unshift(event);
         if(this.latest.length>100)this.latest.pop();
         if(!restored)this.target(event.mint);
+        if(!restored && event.kind==='migration')this.shadow.admit(event.mint,event.received);
         if(!restored && event.kind==='create')this.cohort.admit(event.mint,event.received);
         return true;
     }
@@ -99,7 +106,8 @@ export class SolanaFeed extends DurableObject {
         }
     }
     health() {
-        return {state:this.state,streamError:this.error,lastEvent:this.last||null,saved:this.saved,
+        return {shadow:this.shadow.health(),attentionAt:this.attention?.observed??null,
+            state:this.state,streamError:this.error,lastEvent:this.last||null,saved:this.saved,
             pinned:this.cohort.pinned.size,lastWindow:this.lastWindow,totalDropped:this.totalDropped,
             pending:this.buffer.length,droppedSinceFlush:this.dropped,tracked:this.targets.size,
             dex:this.dexState,pools:this.poolState,retry:this.retry||null,now:Date.now()};
@@ -165,20 +173,35 @@ export class SolanaFeed extends DurableObject {
     }
     async quotes(now) {
         if(now<this.nextDex)return [];
-        const mints=this.cohort.requests(now,this.targets);
+        const planned=this.cohort.requests(now,this.targets);
+        const first=planned.filter(m=>this.cohort.pinned.has(m));
+        const mints=[...new Set([...first,...this.shadow.requests(),...planned])].slice(0,30);
         if(!mints.length)return [];
         try {
             const data=await this.read('https://api.dexscreener.com/tokens/v1/solana/'+mints.join(','));
             const rows=samples(data,mints);this.dexState='ok';return rows;
         } catch(e){this.dexState=e.until?e.message:'unavailable';this.nextDex=e.until||now+60000;return [];}
     }
+    async refreshAttention(now) {
+        if(now<this.nextAttention)return null;
+        this.nextAttention=now+300000;
+        return collect(async url=>{
+            try {return await this.read(url);}
+            catch(e){this.nextAttention=Math.max(this.nextAttention,e.until||0);throw e;}
+        });
+    }
     async alarm() {
         if(!enabled(this.env)){this.socket?.close();return;}
         await this.ctx.storage.setAlarm(Date.now()+period);
         this.ensureSocket();
         const now=Date.now();
-        const [pools,quotes]=await Promise.all([this.pools(now),this.quotes(now)]);
+        const [pools,quotes,attention]=await Promise.all([
+            this.pools(now),this.quotes(now),this.refreshAttention(now)]);
+        if(attention)this.attention=attention;
         const t=Date.now();
+        const prior=this.shadow.save();
+        const trial=new Shadow(structuredClone(prior));
+        const journal=trial.update(t,quotes,this.attention);
         const completed=this.cohort.collect(t,quotes,this.dexState!=='ok',this.dropped);
         this.totalDropped+=this.dropped;
         if(completed) {
@@ -186,9 +209,18 @@ export class SolanaFeed extends DurableObject {
             this.db.exec('DELETE FROM history WHERE t<?',t-14*86400_000);
             this.lastWindow=completed.end;
         }
-        const state={cohort:this.cohort.snapshot(),targets:[...this.targets],lastWindow:this.lastWindow,
+        const state={shadow:trial.save(),attention:this.attention,nextAttention:this.nextAttention,
+            cohort:this.cohort.snapshot(),targets:[...this.targets],lastWindow:this.lastWindow,
             nextDex:this.nextDex,nextPools:this.nextPools,totalDropped:this.totalDropped};
-        this.db.exec('INSERT OR REPLACE INTO checkpoint(id,payload) VALUES(1,?)',JSON.stringify(state));
+        this.ctx.storage.transactionSync(()=>{
+            if(journal.length||attention) {
+                this.db.exec('INSERT INTO shadow(t,payload) VALUES(?,?)',t,
+                    JSON.stringify({saved:t,events:journal,attention,ledger:trial.health()}));
+                this.db.exec('DELETE FROM shadow WHERE t<?',t-14*86400_000);
+            }
+            this.db.exec('INSERT OR REPLACE INTO checkpoint(id,payload) VALUES(1,?)',JSON.stringify(state));
+        });
+        this.shadow=trial;
         const payload=JSON.stringify({events:this.buffer,pools,quotes,dropped:this.dropped,health:this.health()});
         this.db.exec('INSERT INTO batches(t,payload) VALUES(?,?)',t,payload);
         this.db.exec('DELETE FROM batches WHERE t IN (SELECT t FROM batches WHERE t < ? ORDER BY t LIMIT 100)',t-keepMs);
@@ -198,12 +230,16 @@ export class SolanaFeed extends DurableObject {
     async fetch(req) {
         const url=new URL(req.url);
         if(!enabled(this.env))return new Response(null,{status:503});
-        if(url.pathname==='/history') {
+        if(url.pathname==='/attention')return Response.json(this.attention??{observed:null},{headers:noCache});
+        if(url.pathname==='/shadow'||url.pathname==='/history') {
+            const paper=url.pathname==='/shadow';
             const cursor=url.searchParams.get('after')??'0';
             if(!/^\d+$/.test(cursor)||!Number.isSafeInteger(Number(cursor)))return new Response('Invalid cursor',{status:400});
-            const rows=this.db.exec('SELECT t,payload FROM history WHERE t>? ORDER BY t LIMIT 60',Number(cursor)).toArray();
+            const sql=paper?'SELECT t,payload FROM shadow WHERE t>? ORDER BY t LIMIT 60':
+                'SELECT t,payload FROM history WHERE t>? ORDER BY t LIMIT 60';
+            const rows=this.db.exec(sql,Number(cursor)).toArray();
             return new Response(rows.map(r=>r.payload+'\n').join(''),{headers:{...noCache,
-                'Content-Type':'application/x-ndjson','Content-Disposition':'attachment; filename="cohort.ndjson"',
+                'Content-Type':'application/x-ndjson','Content-Disposition':paper?'attachment; filename="shadow.ndjson"':'attachment; filename="cohort.ndjson"',
                 'X-Next-Cursor':String(rows.at(-1)?.t??cursor)}});
         }
         if(url.pathname==='/archive') {
